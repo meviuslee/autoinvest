@@ -4683,7 +4683,13 @@ const KR = [['091160', '반도체'], ['091170', '은행'], ['091180', '자동차
 const US = [['XLK', '기술'], ['SMH.O', '반도체'], ['XLF', '금융'], ['XLE', '에너지'], ['XLV', '헬스케어'], ['XLI', '산업재'], ['ITA', '방산'],
   ['XLY', '임의소비재'], ['XLP', '필수소비재'], ['XLU', '유틸리티'], ['XLB', '소재'], ['XLC', '통신']];
 const KR_BENCH = '069500', US_BENCH = 'SPY';
-const CRASH = -0.10;   // 1개월 -10% 이하면 급락 경고
+const CRASH = -0.10;
+const NEWS_URL = 'https://meviuslee.github.io/autoinvest-news/latest.json';   // 평일 18시 GitHub에서 Claude가 만든 뉴스·정책 분석
+async function newsFetch() {
+  const r = await fetch(NEWS_URL + '?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`뉴스 분석 ${r.status}`);
+  return r.json();
+}   // 1개월 -10% 이하면 급락 경고
 
 async function krDaily(code) {
   const r = await fetch(`https://fchart.stock.naver.com/sise.nhn?symbol=${code}&timeframe=day&count=260&requestType=0`, { signal: AbortSignal.timeout(15000) });
@@ -4720,12 +4726,28 @@ function board(list, data, bench) {
 }
 
 class SectorLab {
-  constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, notify = () => {} }) {
-    Object.assign(this, { save, now, kr, us, notify });
+  constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, news = newsFetch, notify = () => {} }) {
+    Object.assign(this, { save, now, kr, us, news, notify });
+    this.nextNewsAt = 0;
     this.s = state && state.v === 1 ? state : { v: 1, checked: null, view: null, crashed: [] };
     this.busy = false;
   }
+  // 뉴스 분석: 오늘 것이 아직 없으면 30분마다 확인(평일 18시 이후 올라온다). 정보용, 매매에는 안 쓴다.
+  async newsTick() {
+    const t = this.now();
+    if (t < this.nextNewsAt || this.s.news?.day === M.dayKst(t)) return;
+    this.nextNewsAt = t + 30 * 60e3;
+    try {
+      const n = await this.news();
+      if (n?.v === 1 && n.day && n.day !== this.s.news?.day) {
+        this.s.news = n; this.save(this.s);
+        const hot = [...n.sectors.kr.map((x) => ['국내', x]), ...n.sectors.us.map((x) => ['미국', x])].filter(([, x]) => Math.abs(x.score) === 2);
+        if (hot.length) this.notify('뉴스·정책 분석', hot.map(([g, x]) => `${g} ${x.name} ${x.score > 0 ? '호재' : '악재'}`).join(', ') + ' — 산업 흐름 카드에서 근거를 보세요.');
+      }
+    } catch (e) { this.newsError = e.message; }
+  }
   async tick() {
+    await this.newsTick();
     const t = this.now(), m = M.minuteKst(t), today = M.dayKst(t).replace(/-/g, ''), w = M.weekday(M.dayKst(t));
     if (this.busy || (w >= 1 && w <= 5 && m >= 9 * 60 && m < 15 * 60 + 40)) return;
     const slot = today + (m >= 15 * 60 + 40 ? 'pm' : 'am');
@@ -4749,7 +4771,7 @@ class SectorLab {
     this.s.crashed = crashed.map(([g, r]) => g + r.code);
     this.s.view = { updatedAt: M.isoKst(this.now()), kr, us, missing: errors };
   }
-  view() { return { ...(this.s.view || {}), error: this.error || null }; }
+  view() { return { ...(this.s.view || {}), news: this.s.news || null, newsError: this.newsError || null, error: this.error || null }; }
 }
 
 module.exports = { SectorLab, metrics, board, KR, US };

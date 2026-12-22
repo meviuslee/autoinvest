@@ -463,3 +463,4 @@ noscript { display: block; padding: 24px; text-align: center; }
 .sx-tabs button[aria-pressed="true"] { outline: 2px solid var(--gain, #d33); }
 .sx-tag { display: inline-block; font-size: 0.72rem; padding: 1px 5px; border-radius: 6px; margin-left: 2px; background: var(--soft, rgba(127,127,127,.15)); }
 .sx-tag.up { color: var(--gain, #d33); } .sx-tag.down { color: var(--loss, #36c); }
+.sx-policy { padding-left: 1.1em; margin: 6px 0; font-size: 0.88rem; } .sx-policy li { margin-bottom: 4px; } #sx-detail p { margin: 4px 0; }
