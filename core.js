@@ -470,7 +470,8 @@ __def("day-exec", function (module, exports, require, __dirname) {
 'use strict';
 // 단타 가상 장부(c-orb)를 한투 모의계좌에서 그대로 따라 한다: 장부가 들고 있는 종목을 들고, 장부가 비면 판다.
 // 돈: 계좌 총액의 share를 처음 한 번 '단타 몫'으로 떼어 따로 장부(ledger)를 적는다. 주력 엔진은 KisEngine share로 이 몫을 쓰지 않는다.
-// 안전: 하루 주문 수 제한, 늦은 신호(5분 지남)는 따라 사지 않음, 단타 몫이 고점 대비 -15%면 전량 매도 후 멈춤,
+// 2026-12-23부터 share 0.10(실험 칸). 몫이 바뀌면 보유가 없을 때 장부를 다시 잡는다.
+// 안전: 하루 매수 주문 수 제한(매도·청산은 별도 한도), 체결·잔고가 맞을 때만 평가, 보내기 직전 정지 재확인, 늦은 신호(5분 지남)는 따라 사지 않음, 단타 몫이 고점 대비 -15%면 전량 매도 후 멈춤,
 //       주력 엔진이 정지·긴급정지면 새로 사지 않음(전량 매도 요청이면 같이 판다).
 const M = require('./market');
 
@@ -478,7 +479,10 @@ const FEE = 0.00015;
 const STALE_MS = 40e3;       // 이 시간 안에 안 채워진 주문은 취소하고 다음 차례에 다시 판단
 const UNKNOWN_MS = 300e3;    // 보낸 주문이 내역에 안 보이면 이만큼 새 주문을 막는다
 const IDLE_MS = 60e3;        // 바뀐 것이 없을 때 점검 간격
-const MAX_ORDERS = 40;       // 하루 주문 수
+const MAX_ORDERS = 40;       // 하루 매수 주문 수(매도·청산은 따로 MAX_SELLS)
+const MAX_SELLS = 200;
+const SETTLE_END = 15 * 60 + 40;   // 장 마감 뒤 이때까지 체결만 정리(주문은 안 냄)
+const MISMATCH_MS = 180e3;   // 체결과 잔고가 이만큼 계속 다르면 잔고를 기준으로 다시 맞춘다
 const LATE_MIN = 5;          // 장부가 산 뒤 이 분이 지났으면 따라 사지 않는다
 const SLEEVE_STOP = 0.15;    // 단타 몫 고점 대비 손실 한도
 const BUY_FROM = 9 * 60 + 1, BUY_TO = 15 * 60 + 10, END = 15 * 60 + 19;
@@ -504,15 +508,19 @@ class DayExecutor {
     return live?.day === day && live.pos ? { code: live.pos.code, t: live.pos.entryT } : null;
   }
 
-  async tick() {
+  // fresh=false: 단타 장부(신호) 갱신 실패. 새로 사지만 않고 체결 정리·매도·청산은 계속한다
+  async tick({ fresh = true } = {}) {
     if (this.busy) return;
     this.busy = true;
-    try { await this.#tick(); this.error = null; } catch (e) { if (this.error !== e.message) console.error('단타 주문:', e.message); this.error = e.message; } finally { this.busy = false; }
+    this.fresh = fresh;
+    this.error = null;
+    try { await this.#tick(); } catch (e) { if (this.error !== e.message) console.error('단타 주문:', e.message); this.error = e.message; } finally { this.busy = false; }
   }
 
   async #tick() {
     const now = this.now(), day = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(day);
-    if (w < 1 || w > 5 || m < 9 * 60 || m > END) return;
+    if (w < 1 || w > 5 || m < 9 * 60 || m > SETTLE_END) return;
+    const trading = m <= END;
     const want = this.want(day);
     const differs = (want?.code || null) !== (this.held.length === 1 ? this.held[0].code : this.held.length ? '*' : null);
     if (!differs && now < this.nextAt) return;
@@ -536,17 +544,32 @@ class DayExecutor {
     // 2) 보낸 주문이 내역에 보일 때까지, 미체결이 있으면 새 주문을 내지 않는다
     s.intents = s.intents.filter((i) => now - i.at < UNKNOWN_MS && !orders.some((o) => i.id ? o.id === i.id
       : o.code === i.code && o.side === i.side && o.qty === i.qty && Date.parse(o.at) >= i.at - 60e3));
+    const stopped = () => !!this.s.halted || !!this.engine?.s?.liquidate || this.s.paused || (this.engine?.s?.status && this.engine.s.status !== 'running') || (this.engine?.s?.breaches || 0) > 0;
     const open = orders.filter((o) => o.open);
-    for (const o of open) {
-      if (now - Date.parse(o.at) < STALE_MS && (o.side === 'sell' || o.code === want?.code)) continue;
+    for (const o of trading ? open : []) {
+      if (o.side === 'buy' && stopped()) { /* 정지: 매수 미체결은 바로 취소 */ }
+      else if (now - Date.parse(o.at) < STALE_MS && (o.side === 'sell' || o.code === want?.code)) continue;
       try { await this.broker.cancel(o); } catch (e) { console.error('단타 취소:', e.message); }
     }
     if (open.length || s.intents.length) { this.nextAt = now; this.save(s); return; }
+    // 체결 반영(장부 현금)과 잔고 반영(보유 수량)이 맞을 때만 평가·손실 판정·매수를 한다
+    const net = {};
+    for (const o of orders) net[o.code] = (net[o.code] || 0) + (o.side === 'buy' ? 1 : -1) * o.filled;
 
     // 3) 잔고로 단타 몫 평가
     const bal = await this.broker.balance();
     this.held = bal.holdings.filter((h) => this.codes.includes(h.code));
     const heldValue = this.held.reduce((a, h) => a + h.qty * h.price, 0);
+    const qtyNow = Object.fromEntries(this.held.map((h) => [h.code, h.qty]));
+    if (!s.base || s.base.day !== day) s.base = { day, qty: Object.fromEntries(this.codes.map((c) => [c, (qtyNow[c] || 0) - (net[c] || 0)])) };
+    const matched = this.codes.every((c) => (s.base.qty[c] || 0) + (net[c] || 0) === (qtyNow[c] || 0));
+    if (matched) s.mismatchAt = null;
+    else {
+      s.mismatchAt ||= now;
+      if (now - s.mismatchAt < MISMATCH_MS) { this.nextAt = now; this.save(s); return; }
+      this.notify('단타 장부 확인 필요', '체결과 잔고가 3분 넘게 달라 잔고 수량을 기준으로 맞췄어요. 단타 현금 장부가 틀렸을 수 있어요.');
+      s.base = { day, qty: Object.fromEntries(this.codes.map((c) => [c, (qtyNow[c] || 0) - (net[c] || 0)])) }; s.mismatchAt = null;
+    }
     if (s.cash !== null && (s.share ?? 0.45) !== this.share && !heldValue && !s.intents.length) {
       this.notify('단타 몫 다시 잡기', `계좌의 ${Math.round((s.share ?? 0.45) * 100)}% → ${Math.round(this.share * 100)}%`);
       s.cash = null;
@@ -591,16 +614,19 @@ class DayExecutor {
     // 4) 목표: 장부 종목. 멈춤·주력 엔진 정지면 새로 사지 않는다
     const es = this.engine?.s || {};
     const liquidate = !!s.halted || !!es.liquidate;
-    const noBuy = liquidate || s.paused || (es.status && es.status !== 'running');
+    const noBuy = stopped() || !this.fresh || !trading;
     const target = liquidate ? null : want?.code || null;
-    if (s.count.day !== day) s.count = { day, n: 0 };
+    if (s.count.day !== day) s.count = { day, n: 0, sells: 0 };
     const send = async (o) => {
-      if (s.count.n >= MAX_ORDERS) { this.error = '오늘 단타 주문 수 한도에 닿았습니다.'; return; }
-      s.count.n++;
+      if (!trading) return;
+      if (o.side === 'buy' && s.count.n >= MAX_ORDERS) { this.error = '오늘 단타 매수 주문 수 한도에 닿았습니다.'; return; }
+      if (o.side === 'sell' && (s.count.sells || 0) >= MAX_SELLS) { this.error = '오늘 단타 매도 주문 수 한도에 닿았습니다.'; return; }
+      if (o.side === 'buy') s.count.n++; else s.count.sells = (s.count.sells || 0) + 1;
       const intent = { id: null, at: now, code: o.code, side: o.side, qty: o.qty };
       s.intents.push(intent);
       this.save(s);   // 보내기 전에 기록(저장 실패면 주문하지 않음)
-      try { intent.id = await this.broker.order(o, () => true); } catch (e) {
+      // 보내기 직전에 다시 확인: 그 사이 긴급정지·손실 정지가 눌렸으면 매수는 보내지 않는다
+      try { intent.id = await this.broker.order(o, () => o.side === 'sell' || !stopped()); } catch (e) {
         if (e.definite) { s.intents = s.intents.filter((x) => x !== intent); this.error = `단타 주문 거절: ${e.message}`; } else throw e;
       }
       this.nextAt = now;
@@ -612,7 +638,8 @@ class DayExecutor {
         if (s.late !== `${day}-${want.t}`) { s.late = `${day}-${want.t}`; console.error(`단타: ${want.t} 신호가 늦어 따라 사지 않음`); }
       } else {
         const price = await this.broker.price(target), px = buyPx(price);
-        const qty = Math.floor(Math.min(s.cash, bal.cash) * 0.995 / (px * (1 + FEE)));
+        const total = bal.cash + bal.holdings.reduce((a, h) => a + h.qty * h.price, 0);   // 단타 몫이 불어나도 계좌의 share까지만 산다
+        const qty = Math.floor(Math.min(s.cash, bal.cash, total * this.share) * 0.995 / (px * (1 + FEE)));
         if (qty > 0) await send({ side: 'buy', code: target, qty, price: px });
       }
     }
@@ -620,7 +647,9 @@ class DayExecutor {
     this.save(s);
   }
 
-  resume() { const s = this.s; s.halted = null; s.paused = false; if (this.value && s.units) s.peakNav = this.value / s.units; this.save(s); }
+  resume() {
+    if (this.engine?.s?.liquidate) throw Object.assign(new Error('전량 매도가 끝난 뒤 재개할 수 있어요.'), { status: 409 });
+    const s = this.s, wasHalted = !!s.halted; s.halted = null; s.paused = false; if (wasHalted && this.value && s.units) s.peakNav = this.value / s.units; this.save(s); }
   pause() { this.s.paused = true; this.save(this.s); }
 
   view() {
@@ -820,7 +849,9 @@ class Engine {
     if (!a || a === b) return a ? { since: a.date, days: 1 } : null;
     const v = (e) => e.nav ?? e.equity;
     const r = (c) => b.bm[c] / a.bm[c] - 1;
-    return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix: (r('069500') + r('143850')) / 2 };
+    const mix = (r('069500') + r('143850')) / 2, share = this.share ?? 1;
+    // policy: 정책 그대로(주력 몫만 반반, 나머지 현금 0%) — 내 계좌와의 차이 = 실행·단타·현금 운용의 결과
+    return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix, policy: share * mix, share };
   }
 
   // 즉시 적용한다. 멈추는 조작은 저장에 실패해도 메모리에서는 유지한다.
@@ -837,6 +868,7 @@ class Engine {
   resume() {
     return this.control((s) => {
       if (s.status === 'running') return;
+      if (s.liquidate) throw Object.assign(new Error('전량 매도가 끝난 뒤 재개할 수 있어요.'), { status: 409 });
       const halted = s.status === 'halted';
       s.status = 'running'; s.statusReason = null; s.liquidate = null; s.breaches = 0;
       if (halted) s.peak = this.equity();   // 정지 후 재개할 때만 손실 기준점을 다시 잡는다
@@ -846,8 +878,9 @@ class Engine {
   emergency(liquidate) {
     return this.control((s) => {
       s.status = 'halted';
-      s.liquidate = liquidate ? '긴급정지' : null;
-      s.statusReason = liquidate ? '긴급정지: 다음 체결 기회에 전량 매도합니다.' : '긴급정지: 보유 종목은 그대로 둡니다.';
+      const keep = !liquidate && s.liquidate;   // 이미 진행 중인 전량 매도는 '정지만'으로 취소되지 않는다
+      s.liquidate = liquidate ? '긴급정지' : s.liquidate || null;
+      s.statusReason = liquidate ? '긴급정지: 다음 체결 기회에 전량 매도합니다.' : keep ? '긴급정지: 진행 중인 전량 매도는 계속합니다.' : '긴급정지: 보유 종목은 그대로 둡니다.';
       this.log('warn', s.statusReason);
     }, true);
   }
@@ -3217,6 +3250,8 @@ class KisEngine extends Engine {
     this.s.rounds ||= { date: null, n: 0 };
     this.s.lastSentAt ||= 0;
     this.s.intents ||= [];
+    this.sideCodes = () => [];   // 단타 종목(폰에서 연결). 전량 매도는 이 종목까지 0이 돼야 끝난다
+    this.sideBusy = () => false; // 단타 쪽 주문 확인 대기 중인지(폰에서 연결)
   }
 
   // 같은 오류는 한 시간에 한 번만 기록한다(폰 알림이 쏟아지지 않게). 화면의 최근 오류는 매번 갱신된다.
@@ -3253,7 +3288,10 @@ class KisEngine extends Engine {
         } catch (e2) { bars = null; err = e; }
       }
       const prices = {};
-      for (const c of CODES) prices[c] = bal.holdings.find((h) => h.code === c)?.price || await this.broker.price(c);
+      for (const c of CODES) {   // 안 가진 종목 시세 조회가 실패해도 보유 감시·청산은 이어간다
+        prices[c] = bal.holdings.find((h) => h.code === c)?.price;
+        if (!prices[c]) { try { prices[c] = await this.broker.price(c); } catch (e) { prices[c] = this.s.prices[c] > 0 ? this.s.prices[c] : undefined; } }
+      }
       if (bars && CODES.some((c) => Math.abs(prices[c] / bars[c].at(-1).close - 1) > 0.05)) { bars = null; err = new Error('시세가 두 곳에서 다름'); }
       this.sync(bars, orders, bal, prices, today);
       if (err) this.softFail('시세 확인 실패: ' + err.message);
@@ -3377,7 +3415,8 @@ class KisEngine extends Engine {
   }
   addFlow(amount, today) {
     const s = this.s, before = this.equity() - amount, units = s.units || s.initialCash;
-    s.units = units + amount / (before / units);
+    s.units = before > 0 ? units + amount / (before / units) : 0;
+    if (!(s.units > 0)) { s.units = Math.max(1, this.equity()); s.peakNav = this.nav(); }   // 전액 출금 뒤 입금: 새 출발
     (s.flows ||= []).push({ date: today, at: M.isoKst(this.now()), amount });
     s.lastWeek = null;   // 입금은 이번 점검에 바로 나눠 산다
     this.log('info', `${amount > 0 ? '입금' : '출금'} ${Math.abs(amount).toLocaleString('ko-KR')}원을 확인했습니다. 수익률에서는 빼고, 주력·단타·현금에 나눠 넣습니다.`);
@@ -3416,7 +3455,12 @@ class KisEngine extends Engine {
       if (i >= 0) s.trades[i] = t; else s.trades.unshift(t);
     }
     s.trades.length = Math.min(s.trades.length, 500);
-    if (s.marketDate === today) this.checkRisk();
+    const side = this.sideCodes();
+    s.sideQty = bal.holdings.filter((h) => side.includes(h.code)).reduce((a, h) => a + h.qty, 0)
+      + orders.filter((o) => o.open && side.includes(o.code)).length + (this.sideBusy() ? 1 : 0);   // 0이어야 전량 매도 끝
+    // 손실 감시는 일봉이 없어도 장중이면 증권사 잔고로 한다
+    const mk = M.minuteKst(this.now()), wd = M.weekday(today);
+    if (s.marketDate === today || (wd >= 1 && wd <= 5 && mk >= 9 * 60 && mk <= 15 * 60 + 30)) this.checkRisk();
     if (s.marketDate) this.recordEquity();
   }
 
@@ -3433,6 +3477,7 @@ class KisEngine extends Engine {
     if (!(quotesOk && this.canTrade()) && !sellOnly) return;
     const want = this.wants();
     if (!want || this.now() - this.s.lastSentAt < SETTLE_MS) return;
+    if (want !== 'liquidate' && CODES.some((c) => !(this.s.prices[c] > 0))) return;   // 시세 없는 종목이 있으면 리밸런싱은 미룸
 
     const plan = want === 'liquidate' ? this.liquidationOrders() : this.weeklyOrders();
     // 매도가 있으면 매도만 먼저 내고, 매수는 체결을 확인한 다음 차례에 다시 계산한다.
@@ -3445,7 +3490,10 @@ class KisEngine extends Engine {
       return { ...o, qty, price };
     }).filter((o) => o.qty > 0);
     if (!batch.length) {
-      if (want === 'liquidate') { this.s.liquidate = null; this.log('warn', '전량 매도를 마쳤습니다.'); }
+      if (want === 'liquidate') {
+        if (this.s.sideQty > 0) return;   // 단타 종목이 아직 남아 있으면 단타 쪽 매도를 기다린다
+        this.s.liquidate = null; this.log('warn', '전량 매도를 마쳤습니다.');
+      }
       else { this.s.lastWeek = M.mondayOf(today); this.log('info', '이번 주 리밸런싱을 마쳤습니다.'); }
       return;
     }
@@ -5154,7 +5202,7 @@ const { DayExecutor } = require('./day-exec');
 const { CoreLab } = require('./core-lab');
 const { SectorLab } = require('./sector-lab');
 const { fetchUniverse } = require('./universe-refresh');
-// 계좌 나누기(사용자 결정 2026-12-22): 주력 ETF 45% · 단타 45% · 현금 10%
+// 계좌 나누기(사용자 결정 2026-12-23, 철학 "검증 전엔 작게"): 주력 ETF 85% · 단타 실험 10% · 현금 5% (이전 45/45/10)
 const CORE_SHARE = 0.85, DAY_SHARE = 0.10;   // 2026-12-23: 핵심 85 / 실험(단타) 10 / 현금 5 — 검증 안 된 건 작게
 const M = require('./market');
 
@@ -5208,6 +5256,8 @@ function init(opts = {}) {
   if (daylab && mode === 'trade' && engine instanceof KisEngine) {
     dayExec = new DayExecutor({ broker: engine.broker, lab: daylab, engine, share: DAY_SHARE, state: readJson(F.dayExec), save: (s) => writeJson(F.dayExec, s),
       notify: (title, text) => emit('notify', { title, text }) });
+    engine.sideCodes = () => dayExec?.codes || [];
+    engine.sideBusy = () => (dayExec?.s?.intents?.length || 0) > 0;
   }
   try { sectorLab ||= new SectorLab({ state: readJson(F.sectors), save: (s) => writeJson(F.sectors, s), notify: (title, text) => emit('notify', { title, text }) }); } catch (e) { console.error('산업 흐름:', e.message); }
   try { coreLab ||= new CoreLab({ state: readJson(F.coreLab), save: (s) => writeJson(F.coreLab, s) }); } catch (e) { console.error('주력 후보:', e.message); }
@@ -5289,7 +5339,8 @@ async function loop() {
   // 단타 장부가 그날 지난 자료를 처음 읽기 전에 채워 둔다
   if (!bootstrapped) { bootstrapped = true; try { await bootstrapMinutes(); } catch (e) { console.error(e); } }
   const jobs = [];
-  if (daylab) jobs.push(daylab.tick().then(() => dayExec?.tick()));
+  // 장부(신호) 갱신이 실패해도 단타 주문 관리·청산은 계속(새 매수만 막음)
+  if (daylab) jobs.push((async () => { let fresh = false; try { await daylab.tick(); fresh = true; } catch (e) { console.error('단타 장부:', e.message); } await dayExec?.tick({ fresh }); })());
   if (lab) jobs.push(Promise.resolve().then(() => lab.tick()));
   if (coreLab) jobs.push(coreLab.tick());
   if (sectorLab) jobs.push(sectorLab.tick());
@@ -5357,7 +5408,7 @@ async function route(method, path, query, b) {
   if (key === 'GET /api/day-exec') return dayExec ? dayExec.view() : { off: true };
   if (key === 'POST /api/day-exec') {
     if (!dayExec) throw new HttpError(409, '단타 모의 주문이 꺼져 있습니다.');
-    if (b.action === 'resume') dayExec.resume(); else if (b.action === 'pause') dayExec.pause(); else throw new HttpError(400, '잘못된 요청입니다.');
+    if (b.action === 'resume') { try { dayExec.resume(); } catch (e) { throw new HttpError(e.status || 400, e.message); } } else if (b.action === 'pause') dayExec.pause(); else throw new HttpError(400, '잘못된 요청입니다.');
     return dayExec.view();
   }
   if (key === 'GET /api/equity') return { points: equityLog.points };
@@ -5377,7 +5428,7 @@ async function route(method, path, query, b) {
       return engine.view();
     }
     if (b.action === 'pause') await engine.pause();
-    else if (b.action === 'resume') await engine.resume();
+    else if (b.action === 'resume') { try { await engine.resume(); } catch (e) { if (e.status) throw new HttpError(e.status, e.message); throw e; } }
     else if (b.action === 'emergency' && typeof b.liquidate === 'boolean') await engine.emergency(b.liquidate);
     else throw new HttpError(400, '잘못된 요청입니다.');
     engine.kick().catch((e) => console.error(e));

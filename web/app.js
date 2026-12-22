@@ -369,11 +369,13 @@
       $('bench-facts').replaceChildren(
         fact('내 계좌', percent(bm.mine, true), bm.mine),
         fact('그냥 KODEX 200', percent(bm.k200, true), bm.k200),
-        fact('반반 (KODEX 200 + 미국 S&P500)', percent(bm.mix, true), bm.mix)
+        fact('반반 (KODEX 200 + 미국 S&P500)', percent(bm.mix, true), bm.mix),
+        ...(finite(bm.policy) && bm.share < 1 ? [fact(`정책 그대로 (주력 ${Math.round(bm.share * 100)}%만 반반)`, percent(bm.policy, true), bm.policy)] : [])
       );
       const d1 = (bm.mine - bm.k200) * 100, d2 = (bm.mine - bm.mix) * 100;
       const sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(2)}%p`;
-      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${sg(d1)}, 반반보다 ${sg(d2)}.${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
+      const d3 = finite(bm.policy) && bm.share < 1 ? ` 정책 그대로보다 ${sg((bm.mine - bm.policy) * 100)}(단타·실행의 몫).` : '';
+      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${sg(d1)}, 반반보다 ${sg(d2)}.${d3}${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
     }
     message('status-reason', s.status !== 'halted' ? s.statusReason : '');
     text('last-check', stamp(s.lastCheckAt));
