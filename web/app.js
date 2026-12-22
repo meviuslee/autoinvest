@@ -95,6 +95,11 @@
   let stateRequest = null;
   let backtestRequest = null;
   let backtestLoaded = false;
+  let backtestData = null;
+  let goalDirty = false;
+  let goalPeriod = 'week';
+  const G = window.AutoGoal;
+  const goalText = g => g ? `${G.NAME[g.period]} ${+(g.rate * 100).toFixed(2)}%` : '';
   let session = 0;
   let lastSuccess = 0;
   let connectionError = '';
@@ -337,7 +342,10 @@
     metric('total-return', s.totalReturn, `(${percent(s.totalReturn, true)})`);
     text('invested', money(s.equity - s.cash));
     text('cash', money(s.cash));
-    text('target', `목표 ${compactPercent(s.weekTarget)}`);
+    text('target', s.goal && s.goal.period !== 'week' ? `목표 ${goalText(s.goal)} (주 ${compactPercent(s.weekTarget)})` : `목표 ${compactPercent(s.weekTarget)}`);
+    const hp = s.goal && backtestData ? G.plan(s.goal, backtestData, s.maxDrawdown) : null;
+    text('goal-home', hp ? `목표 공격성: ${hp.label}${hp.feasible && !hp.enough ? ` · 필요 레버리지 지금의 ${hp.need.lev.toFixed(1)}배` : ''} (설정에서 자세히)` : '');
+    if (!backtestLoaded && !backtestRequest && !busy) setTimeout(loadBacktest, 0);   // 홈에서도 공격성 한 줄을 보이게
     const validWeek = finite(s.weekReturn);
     metric('week-return', s.weekReturn, validWeek ? percent(s.weekReturn, true) : '집계 중');
     $('week-return').classList.toggle('waiting', !validWeek);
@@ -508,7 +516,45 @@
     $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(trades ? '아직 체결된 거래가 없어요.' : '아직 기록된 이벤트가 없어요.')]));
     show('more-history', entries.length > historyLimit);
   }
+  function renderGoalPlan() {
+    const box = $('goal-plan'), rate = $('goal-input').valueAsNumber / 100;
+    for (const b of $('goal-period').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.period === goalPeriod));
+    if (!backtestData) { box.replaceChildren(node('p', 'muted small', '백테스트를 불러오면 필요한 공격성을 계산해요.')); return; }
+    if (!(finite(rate) && rate >= 0.001 && rate <= 1)) { box.replaceChildren(node('p', 'form-error', '목표는 0.1~100% 사이로 입력해 주세요.')); return; }
+    const p = G.plan({ rate, period: goalPeriod }, backtestData, state.maxDrawdown);
+    if (!p) { box.replaceChildren(); return; }
+    const pct = (v, d = 1) => percent(v, false, d);
+    const head = node('div', `goal-level lv${p.level}`, `${p.label}`);
+    const lines = [node('p', 'muted small', `${goalText(p)}${p.period === 'year' ? '' : ` = 연 ${pct(p.annualTarget, 0)}`}${p.period === 'week' ? '' : ` · 주 ${pct(p.weekly, 2)}`}. 지금 주력 전략(백테스트)은 연 ${pct(p.base.annual)}, 최대 낙폭 ${pct(-p.base.mdd)}예요.`)];
+    const facts = node('dl', 'facts');
+    if (p.feasible) {
+      facts.append(
+        fact('모델상 필요 레버리지', `지금의 ${p.need.lev.toFixed(2)}배`),
+        fact('추정 최대 낙폭(과거 낙폭 확대)', percent(p.need.mdd, true, 0), p.need.mdd),
+        fact('연 변동성', pct(p.need.vol, 0)),
+        fact('최악의 한 주', percent(p.need.worstWeek, true, 0), p.need.worstWeek),
+        fact(`지금 전략의 목표 달성 ${p.name} 비율(추정)`, pct(p.base.hit, 0))
+      );
+      if (p.perPoint) lines.push(node('p', 'muted small', `여기서 목표를 ${p.name} 1%p 더 올리면 레버리지 +${p.perPoint.lev.toFixed(2)}배, 추정 최대 낙폭이 ${(p.perPoint.mdd * 100).toFixed(1)}%p 더 깊어져요.`));
+      else lines.push(node('p', 'muted small', `목표를 ${p.name} 1%p 더 올리면 어떤 레버리지로도 기대 성장률이 닿지 않아요.`));
+    } else {
+      facts.append(fact(`지금 전략의 목표 달성 ${p.name} 비율(추정)`, pct(p.base.hit, 0)));
+      lines.push(node('p', 'muted small', `레버리지를 아무리 올려도 이 전략의 기대 성장률은 연 ${pct(p.ceiling.annual, 0)}(지금의 ${p.ceiling.lev.toFixed(1)}배)가 최대예요. 그 이상 위험을 키우면 변동성 손실 때문에 오히려 줄어들어요.`));
+    }
+    if (p.past) lines.push(node('p', 'muted small', `과거 백테스트에서 이 목표를 넘긴 ${p.name}: ${pct(p.past.rate, 0)} (${p.past.n}번 중)`));
+    if (p.enough) lines.push(node('p', 'muted small', '과거 평균대로면 지금 전략 그대로 닿는 목표예요(매 기간 보장은 아니에요).'));
+    if (p.feasible && p.need.wipeout) lines.push(node('p', 'form-error', '이 위험이면 과거 최악의 한 주에 계좌가 0이 될 수 있어요.'));
+    else if (p.overLimit) lines.push(node('p', 'form-error', `추정 낙폭이 손실 한도(${compactPercent(state.maxDrawdown)})를 넘어요. 그 전에 자동 정지돼요.`));
+    lines.push(node('p', 'fine', '주력 전략을 레버리지로 늘렸다고 가정한 근사치예요. 앱은 목표에 맞춰 위험을 자동으로 키우지 않아요.'));
+    box.replaceChildren(head, ...lines.slice(0, 1), facts, ...lines.slice(1));
+  }
   function renderSettings() {
+    text('current-goal', state.goal ? `현재 ${goalText(state.goal)}` : '');
+    if (!goalDirty && state.goal && document.activeElement !== $('goal-input')) {
+      goalPeriod = state.goal.period;
+      $('goal-input').value = String(+(state.goal.rate * 100).toFixed(4));
+    }
+    renderGoalPlan();
     text('current-limit', `현재 ${compactPercent(state.maxDrawdown)}`);
     text('initial-cash', money(state.initialCash));
     text('deposits', state.deposits ? `${money(state.deposits)} (${(state.flows || []).length}회)` : '없음');
@@ -529,7 +575,9 @@
       const data = await api('backtest', undefined, controller.signal);
       if (current !== session || controller.signal.aborted) return;
       renderBacktest(data);
+      backtestData = data;
       backtestLoaded = true;
+      if (state) { renderGoalPlan(); render(); }
     } catch (error) {
       if (current !== session || controller.signal.aborted) return;
       if (error.status === 401) {
@@ -559,7 +607,7 @@
       fact('변동성', percent(data.volatility)),
       fact('주간 평균 수익률', percent(data.avgWeeklyReturn, true), data.avgWeeklyReturn),
       fact('수익을 낸 주 비율', percent(data.weeksPositive, false, 1)),
-      fact('목표 달성 주 비율', percent(data.weeksAtTarget, false, 1)),
+      fact('주 1% 넘은 주 비율', percent(data.weeksAtTarget, false, 1)),
       fact('최저 주간 수익률', percent(data.worstWeek, true), data.worstWeek)
     );
     container.replaceChildren(
@@ -765,6 +813,29 @@
     renderHistory();
   });
   $('limit-input').addEventListener('input', () => { settingsDirty = true; });
+  $('goal-input').addEventListener('input', () => { goalDirty = true; renderGoalPlan(); });
+  $('goal-period').addEventListener('click', event => {
+    const b = event.target.closest('button[data-period]');
+    if (!b) return;
+    goalPeriod = b.dataset.period; goalDirty = true; renderGoalPlan();
+  });
+  $('goal-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    const value = $('goal-input').valueAsNumber;
+    if (!finite(value) || value < 0.1 || value > 100) { toast('목표는 0.1~100% 사이로 입력해 주세요.'); return; }
+    const lock = on => { $('goal-input').disabled = on; for (const b of $('goal-period').querySelectorAll('button')) b.disabled = on; };
+    busy = true; lock(true); updateButtons();
+    try {
+      const data = await api('goal', { rate: value / 100, period: goalPeriod });
+      goalDirty = false;
+      acceptState(data);
+      toast(`목표를 ${goalText(data.goal)}로 저장했어요.`);
+    } catch (error) {
+      if (error.status === 401) loginScreen('다시 로그인해 주세요.');
+      else toast(errorText(error));
+    } finally { busy = false; lock(false); updateButtons(); }
+  });
   $('settings-form').addEventListener('submit', event => {
     event.preventDefault();
     const value = $('limit-input').valueAsNumber;

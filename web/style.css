@@ -294,6 +294,12 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 12px; }
 .unit-input { position: relative; }
 .unit-input input { padding-right: 50px; }
 .unit-input span { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; }
+#goal-period { display: flex; gap: 4px; margin-top: 6px; }
+#goal-period button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.goal-plan { margin-top: 16px; }
+.goal-plan .goal-level { font-weight: 750; font-size: 1.02rem; margin-bottom: 6px; }
+.goal-plan .lv0 { color: var(--accent); } .goal-plan .lv1 { color: var(--gain); } .goal-plan .lv2, .goal-plan .lv3 { color: var(--loss); }
+.goal-plan .facts { margin: 10px 0 6px; }
 .backtest-chart { margin: 18px 0 24px; }
 .years { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 6px; }
 .years summary { min-height: 44px; line-height: 44px; cursor: pointer; font-size: .9rem; font-weight: 650; }

@@ -23,6 +23,7 @@
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
+  <script src="/goal.js" defer></script>
   <script src="/daytrade.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -106,7 +107,8 @@
           <progress id="week-progress" max="100" value="0" aria-label="주간 목표 달성률"></progress>
         </div>
         <p id="week-description" class="muted small"></p>
-        <p class="fine">주간 목표는 수익을 보장하지 않아요.</p>
+        <p id="goal-home" class="muted small"></p>
+        <p class="fine">목표는 표시용이고 수익을 보장하지 않아요.</p>
       </article>
 
       <article class="card">
@@ -215,6 +217,24 @@
 
     <section id="settings" class="panel" aria-label="설정" hidden>
       <h1 class="page-title">설정</h1>
+      <article class="card">
+        <div class="section-head"><h2>목표 수익률</h2><span id="current-goal" class="target"></span></div>
+        <p class="muted small">목표는 화면 표시용이에요. 바꿔도 매매 규칙·비중·손실 한도는 그대로이고, 이 목표를 노리려면 얼마나 공격적이어야 하는지 알려 드려요.</p>
+        <form id="goal-form">
+          <div id="goal-period" class="history-switch row" role="group" aria-label="목표 기간">
+            <button type="button" data-period="week">주</button>
+            <button type="button" data-period="month">월</button>
+            <button type="button" data-period="year">연</button>
+          </div>
+          <label for="goal-input">목표 수익률</label>
+          <div class="unit-input">
+            <input id="goal-input" type="number" inputmode="decimal" min="0.1" max="100" step="any" required>
+            <span>%</span>
+          </div>
+          <div id="goal-plan" class="goal-plan" aria-live="polite"></div>
+          <button type="submit" class="primary full">목표 저장</button>
+        </form>
+      </article>
       <article class="card">
         <div class="section-head"><h2>손실 한도</h2><span id="current-limit" class="target"></span></div>
         <p class="muted small">평가금액이 고점에서 설정한 비율만큼 하락하면 보유 종목을 모두 매도하고 자동 운용을 정지해요.</p>

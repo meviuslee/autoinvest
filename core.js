@@ -646,7 +646,7 @@ function newState(now) {
   return {
     version: 1, status: 'running', statusReason: null, liquidate: null,
     initialCash: 10000000, cash: 10000000, holdings: {}, peak: 10000000, breaches: 0,
-    maxDrawdown: 0.20, lastWeek: null, lastCheckAt: null, lastError: null,
+    maxDrawdown: 0.20, goal: { ...S.GOAL_DEFAULT }, lastWeek: null, lastCheckAt: null, lastError: null,
     prices: {}, bars: {}, marketDate: null, trades: [], events: [],
     equityHistory: [], startedAt: M.isoKst(now),
   };
@@ -828,6 +828,11 @@ class Engine {
       this.log('warn', s.statusReason);
     }, true);
   }
+  // 목표 수익률: 화면 표시용. 매매 비중·손실 한도는 그대로다
+  setGoal(rate, period) {
+    if (!S.goalOk(rate, period)) throw Object.assign(new Error('목표는 0.1~100% 사이, 기간은 주·월·연 중 하나여야 합니다.'), { status: 400 });
+    return this.control((s) => { s.goal = { rate, period }; this.log('info', `목표 수익률을 ${({ week: '주', month: '월', year: '연' })[period]} ${+(rate * 100).toFixed(2)}%로 바꿨습니다. 매매 규칙은 그대로입니다.`); });
+  }
   setMaxDrawdown(v) {
     return this.control((s) => { s.maxDrawdown = v; s.breaches = 0; this.log('info', `손실 한도를 ${(v * 100).toFixed(1)}%로 바꿨습니다.`); });
   }
@@ -850,7 +855,7 @@ class Engine {
       mode: 'paper', broker: this.brokerName || null, status: s.status, statusReason: s.statusReason,
       updatedAt: M.isoKst(now), lastCheckAt: s.lastCheckAt, lastError: s.lastError, marketOpen: this.canTrade(),
       initialCash: s.initialCash, equity: Math.round(eq), cash: Math.round(s.cash),
-      totalReturn: eq / s.initialCash - 1, weekReturn: prev ? eq / prev.equity - 1 : null, weekTarget: S.WEEK_TARGET,
+      totalReturn: eq / s.initialCash - 1, weekReturn: prev ? eq / prev.equity - 1 : null, goal: S.goalOf(s), weekTarget: S.weeklyOf(S.goalOf(s)),
       drawdown: Math.min(0, eq / s.peak - 1), maxDrawdown: s.maxDrawdown, nextRebalance: next,
       holdings: S.ASSETS.filter((a) => s.holdings[a.code]).map((a) => {
         const h = s.holdings[a.code], price = s.prices[a.code], value = h.qty * price;
@@ -4852,7 +4857,12 @@ const ASSETS = [
   { code: '069500', name: 'KODEX 200', base: 0.495, gainTax: false },
   { code: '143850', name: 'TIGER 미국S&P500선물(H)', base: 0.495, gainTax: true },
 ];
-const WEEK_TARGET = 0.01;   // 사용자의 목표(주 1%). 표시와 통계에만 쓰고 매매 규칙은 바꾸지 않는다
+const WEEK_TARGET = 0.01;   // 백테스트 통계의 '주 1% 넘은 주' 기준(고정). 사용자의 목표는 state.goal
+const GOAL_DEFAULT = { rate: 0.05, period: 'week' };   // 사용자의 목표(2026-12-23부터 5%). 표시 전용 — 매매 규칙은 바꾸지 않는다
+const GOAL_PER_YEAR = { week: 52, month: 12, year: 1 };
+function goalOk(rate, period) { return typeof rate === 'number' && Number.isFinite(rate) && rate >= 0.001 && rate <= 1 && ['week', 'month', 'year'].includes(period); }
+function goalOf(s) { const g = s && s.goal; return g && goalOk(g.rate, g.period) ? g : GOAL_DEFAULT; }
+function weeklyOf(g) { return Math.expm1(GOAL_PER_YEAR[g.period] * Math.log1p(g.rate) / 52); }
 const BAND = 0.02;        // 목표 비중과 2%p 넘게 벌어질 때만 매매
 const FEE = 0.00015;      // 매매 수수료 가정
 const TICK = 5;           // 한 호가 불리하게 체결된다고 가정
@@ -4936,7 +4946,7 @@ function applyFill(pf, o, price) {
   return { ...o, price: px, fee };
 }
 
-module.exports = { ASSETS, WEEK_TARGET, assetOf, targetWeights, equityOf, affordable, planOrders, applyFill };
+module.exports = { ASSETS, WEEK_TARGET, GOAL_DEFAULT, GOAL_PER_YEAR, goalOk, goalOf, weeklyOf, assetOf, targetWeights, equityOf, affordable, planOrders, applyFill };
 
 });
 __def("swing", function (module, exports, require, __dirname) {
@@ -5330,6 +5340,11 @@ async function route(method, path, query, b) {
   if (key === 'GET /api/equity') return { points: equityLog.points };
   if (key === 'GET /api/state') return { ...engine.view(), login: false, phone: { mode } };
   if (key === 'GET /api/backtest') { const x = readJson(F.backtest); if (!x) throw new HttpError(404, '백테스트를 준비하고 있습니다.'); return x; }
+  if (key === 'POST /api/goal') {   // 표시 전용이라 관찰 모드에서도 바꿀 수 있다
+    if (!(typeof b.rate === 'number' && b.rate >= 0.001 && b.rate <= 1) || !['week', 'month', 'year'].includes(b.period)) throw new HttpError(400, '목표는 0.1~100% 사이, 기간은 주·월·연 중 하나여야 합니다.');
+    await engine.setGoal(b.rate, b.period);
+    return engine.view();
+  }
   // 폰 안에서만 열리는 화면이라 PIN 대신 폰 잠금을 믿는다. 관찰 모드에서는 매매 조작을 막는다.
   if (key === 'POST /api/control' || key === 'POST /api/settings') {
     if (mode !== 'trade') throw new HttpError(409, '관찰 모드에서는 매매를 조작할 수 없습니다.');
