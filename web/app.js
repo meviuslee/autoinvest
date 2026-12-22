@@ -332,7 +332,7 @@
     text('status', labels[s.status]);
     $('status').className = `status ${s.status}`;
     text('equity', money(s.equity));
-    const profit = s.equity - s.initialCash;
+    const profit = s.equity - (s.invested ?? s.initialCash);   // 입금한 돈은 수익이 아니다
     metric('total-profit', profit, signedMoney(profit));
     metric('total-return', s.totalReturn, `(${percent(s.totalReturn, true)})`);
     text('invested', money(s.equity - s.cash));
@@ -511,6 +511,7 @@
   function renderSettings() {
     text('current-limit', `현재 ${compactPercent(state.maxDrawdown)}`);
     text('initial-cash', money(state.initialCash));
+    text('deposits', state.deposits ? `${money(state.deposits)} (${(state.flows || []).length}회)` : '없음');
     text('broker', state.broker || '앱 내부 가상 계좌');
     if (!settingsDirty && document.activeElement !== $('limit-input')) {
       $('limit-input').value = String(Number((state.maxDrawdown * 100).toFixed(6)));

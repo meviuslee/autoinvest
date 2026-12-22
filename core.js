@@ -446,19 +446,34 @@ class DayExecutor {
       const total = bal.cash + bal.holdings.reduce((a, h) => a + h.qty * h.price, 0);
       s.start = s.peak = Math.round(total * this.share);
       s.cash = s.start - heldValue;
+      s.units = s.start; s.peakNav = 1; s.flowN = (this.engine?.s?.flows || []).length;   // 이미 있던 입금은 시작 금액에 들어 있다
       this.notify('단타 모의 주문 시작', `단타 몫 ${s.start.toLocaleString('ko-KR')}원 (계좌의 ${Math.round(this.share * 100)}%)`);
     }
-    const value = s.cash + heldValue;
+    let value = s.cash + heldValue;
+    s.units ??= s.start; s.peakNav ??= (s.peak || s.start) / s.start; s.flowN ??= (this.engine?.s?.flows || []).length;
+    // 입금·출금의 단타 몫(share)을 장부에 더한다. 수익률은 좌수로 계산해 입금이 수익으로 잡히지 않게 한다.
+    const flows = this.engine?.s?.flows || [], fresh = flows.slice(s.flowN);
+    s.flowN = flows.length;
+    let added = 0;
+    for (const x of fresh) {
+      const add = Math.round(x.amount * this.share);
+      if (value > 0) s.units += add / (value / s.units); else s.units += add;
+      s.cash += add; value += add; added += add;
+    }
+    if (added) this.notify('단타 몫 입금 반영', `${added.toLocaleString('ko-KR')}원 (입금의 ${Math.round(this.share * 100)}%)`);
     this.value = value;
     this.prices = Object.fromEntries(this.held.map((h) => [h.code, h.price]));
     if (s.today?.day !== day) {
-      if (s.today) s.days.push({ day: s.today.day, start: s.today.start, end: s.today.end ?? s.today.start });
+      if (s.today) s.days.push({ day: s.today.day, start: s.today.start, end: s.today.end ?? s.today.start, in: s.today.in || 0 });
       s.days = s.days.slice(-250);
-      s.today = { day, start: Math.round(value) };
+      s.today = { day, start: Math.round(value - added), in: 0 };
     }
+    s.today.in = (s.today.in || 0) + added;
     s.today.end = Math.round(value);
+    const nav = value / s.units;
     s.peak = Math.max(s.peak, value);
-    if (!s.halted && value <= s.peak * (1 - SLEEVE_STOP)) {
+    s.peakNav = Math.max(s.peakNav, nav);
+    if (!s.halted && nav <= s.peakNav * (1 - SLEEVE_STOP)) {
       s.halted = `단타 몫이 고점 대비 ${Math.round(SLEEVE_STOP * 100)}% 넘게 줄어 멈췄습니다.`;
       this.notify('단타 멈춤', s.halted);
     }
@@ -495,14 +510,14 @@ class DayExecutor {
     this.save(s);
   }
 
-  resume() { const s = this.s; s.halted = null; s.paused = false; if (this.value) s.peak = this.value; this.save(s); }
+  resume() { const s = this.s; s.halted = null; s.paused = false; if (this.value && s.units) s.peakNav = this.value / s.units; this.save(s); }
   pause() { this.s.paused = true; this.save(this.s); }
 
   view() {
-    const s = this.s, value = this.value ?? (s.cash ?? 0);
+    const s = this.s, value = this.value ?? (s.cash ?? 0), nav = s.units ? value / s.units : null;
     return {
       book: this.bookId, share: this.share, start: s.start, cash: s.cash === null ? null : Math.round(s.cash), value: Math.round(value),
-      ret: s.start ? value / s.start - 1 : null, drawdown: s.peak ? Math.min(0, value / s.peak - 1) : null, stop: SLEEVE_STOP,
+      ret: nav === null ? null : nav - 1, drawdown: nav === null ? null : Math.min(0, nav / s.peakNav - 1), stop: SLEEVE_STOP,
       held: this.held.map((h) => ({ code: h.code, qty: h.qty, price: h.price, avgPrice: h.avgPrice })),
       halted: s.halted, paused: s.paused, error: this.error || null, updatedAt: this.updatedAt || null,
       today: s.today || null, days: s.days.slice(-60), fills: s.fills.slice(0, 50),
@@ -3167,11 +3182,74 @@ class KisEngine extends Engine {
 
   weights() { return Object.fromEntries(Object.entries(S.targetWeights()).map(([c, w]) => [c, w * this.share])); }
   equity() { return super.equity() + (this.s.other || 0); }
-  weeklyOrders() { return S.planOrders(this.s, this.s.prices, this.weights(), '주간 리밸런싱', this.s.other || 0); }
+  weeklyOrders() { return S.planOrders(this.s, this.s.prices, this.weights(), '주간 리밸런싱', this.s.other || 0, { lots: true }); }
+  // 기준가: 입금·출금은 좌수로 바꿔 수익률에서 뺀다(펀드 방식). 시작할 때 1.0
+  nav() { return this.equity() / (this.s.units || this.s.initialCash); }
+  checkRisk() {
+    const s = this.s, nav = this.nav();
+    s.peak = Math.max(s.peak, this.equity());
+    s.peakNav = Math.max(s.peakNav ?? nav, nav);
+    s.breaches = nav / s.peakNav - 1 <= -s.maxDrawdown ? s.breaches + 1 : 0;
+    if (s.breaches >= 2 && s.status !== 'halted') {
+      s.status = 'halted';
+      s.statusReason = '손실 한도에 도달해 멈췄습니다. 보유 종목은 전량 매도합니다.';
+      s.liquidate = '손실 한도';
+      this.log('error', s.statusReason);
+    }
+  }
+  resume() {
+    const halted = this.s.status === 'halted', r = super.resume();
+    if (halted && this.s.status === 'running') { this.s.peakNav = this.nav(); this.save(this.s); }
+    return r;
+  }
+  recordEquity() { super.recordEquity(); const e = this.s.equityHistory.at(-1); if (e) e.nav = +this.nav().toFixed(6); }
+  // 매매로 설명되지 않는 예수금 변화를 입금·출금으로 본다. 체결 직후엔 잔고 반영이 늦을 수 있어
+  // 체결·미체결 변화가 없는 점검이 두 번 이어졌을 때만 판정하고, 1천원 단위로 딱 떨어지는 1만원 이상만 인정(분배금 등은 수익).
+  // 해외지수 ETF 매도(세금 원천징수)가 낀 구간은 판정하지 않고 기준만 다시 잡는다.
+  detectFlows(orders, bal, today) {
+    const s = this.s, f = s.flow ||= { date: null, seen: {}, cash: null, pend: 0, tol: 100, taxed: false, quiet: 0 };
+    const qtyNow = Object.fromEntries(bal.holdings.map((h) => [h.code, h.qty]));
+    if (f.date !== today) { f.date = today; f.seen = {}; }
+    f.dq ||= {};
+    let moved = orders.some((o) => o.open);
+    for (const o of orders) {
+      const prev = f.seen[o.id] || { q: 0, amt: 0 };
+      if (!(o.filled > prev.q)) continue;
+      const amt = o.filled * o.avgPrice, d = amt - prev.amt;
+      f.pend += o.side === 'buy' ? -d : d;
+      f.dq[o.code] = (f.dq[o.code] || 0) + (o.side === 'buy' ? 1 : -1) * (o.filled - prev.q);
+      f.tol += d * 0.0005;
+      if (o.side === 'sell' && S.assetOf(o.code)?.gainTax) f.taxed = true;
+      f.seen[o.id] = { q: o.filled, amt };
+      moved = true;
+    }
+    const base = () => Object.assign(f, { cash: bal.cash, qty: qtyNow, dq: {}, pend: 0, tol: 100, taxed: false });
+    if (f.cash === null || !f.qty) { base(); f.quiet = 0; return; }
+    f.quiet = moved ? 0 : f.quiet + 1;
+    if (f.quiet < 2) return;
+    // 잔고 수량이 체결을 다 반영했을 때만(늦게 반영된 매수를 입금으로 오해하지 않게)
+    const codes = new Set([...Object.keys(f.qty), ...Object.keys(qtyNow), ...Object.keys(f.dq)]);
+    if ([...codes].some((c) => (f.qty[c] || 0) + (f.dq[c] || 0) !== (qtyNow[c] || 0))) return;
+    const resid = bal.cash - f.cash - f.pend, lump = Math.round(resid / 1000) * 1000;
+    if (!f.taxed && Math.abs(lump) >= 10000 && Math.abs(resid - lump) <= f.tol) this.addFlow(lump, today);
+    base();
+  }
+  addFlow(amount, today) {
+    const s = this.s, before = this.equity() - amount, units = s.units || s.initialCash;
+    s.units = units + amount / (before / units);
+    (s.flows ||= []).push({ date: today, at: M.isoKst(this.now()), amount });
+    s.lastWeek = null;   // 입금은 이번 점검에 바로 나눠 산다
+    this.log('info', `${amount > 0 ? '입금' : '출금'} ${Math.abs(amount).toLocaleString('ko-KR')}원을 확인했습니다. 수익률에서는 빼고, 주력·단타·현금에 나눠 넣습니다.`);
+  }
   view() {
-    const v = super.view(), w = this.weights();
+    const v = super.view(), w = this.weights(), s = this.s;
     for (const h of v.holdings) h.targetWeight = w[h.code];
-    return { ...v, coreShare: this.share, other: Math.round(this.s.other || 0) };
+    const nav = this.nav(), monday = M.mondayOf(M.dayKst(this.now()));
+    const prev = s.equityHistory.filter((e) => e.date < monday && e.nav).at(-1);
+    const flows = s.flows || [], deposits = flows.reduce((a, x) => a + x.amount, 0);
+    return { ...v, coreShare: this.share, other: Math.round(s.other || 0), nav, totalReturn: nav - 1,
+      weekReturn: prev ? nav / prev.nav - 1 : v.weekReturn, drawdown: Math.min(0, nav / (s.peakNav || nav) - 1),
+      deposits, invested: s.initialCash + deposits, flows: flows.slice(-20) };
   }
 
   sync(bars, orders, bal, prices, today) {
@@ -3180,11 +3258,13 @@ class KisEngine extends Engine {
     s.other = bal.holdings.filter((h) => !CODES.includes(h.code)).reduce((a, h) => a + h.qty * h.price, 0);
     s.holdings = Object.fromEntries(bal.holdings.filter((h) => CODES.includes(h.code)).map((h) => [h.code, { qty: h.qty, avgPrice: h.avgPrice }]));
     s.prices = prices;
+    if (s.synced) this.detectFlows(orders, bal, today);
     if (bars) s.marketDate = bars[CODES[0]].at(-1).date;
     s.lastCheckAt = M.isoKst(this.now());
     s.lastError = null;
     if (!s.synced) {
-      s.synced = true; s.initialCash = s.peak = Math.round(this.equity());
+      s.synced = true; s.initialCash = s.peak = Math.round(this.equity()); s.units = s.initialCash;
+      this.detectFlows(orders, bal, today);
       this.log('info', '한국투자증권 모의계좌에 연결했습니다.');
     }
     for (const o of [...orders].reverse()) {
@@ -4511,7 +4591,7 @@ function equityOf(pf, prices) {
 const unitCost = (price) => (price + TICK) * (1 + FEE);
 const affordable = (cash, price) => Math.max(0, Math.floor((cash - 10) / unitCost(price)));
 
-function planOrders(pf, prices, weights, reason, extra = 0) {
+function planOrders(pf, prices, weights, reason, extra = 0, { lots = false } = {}) {
   const eq = equityOf(pf, prices) + extra;   // extra: 주력 밖 보유(단타 몫) 평가액
   const sells = [], buys = [];
   let cash = pf.cash;
@@ -4530,7 +4610,16 @@ function planOrders(pf, prices, weights, reason, extra = 0) {
     o.qty = Math.min(o.qty, affordable(cash, prices[o.code]));
     cash -= o.qty * unitCost(prices[o.code]);
   }
-  return [...sells, ...buys].filter((o) => o.qty > 0);
+  const out = [...sells, ...buys].filter((o) => o.qty > 0);
+  // 소액 적립: 1주 값이 목표 차이보다 커서 아무것도 못 사면, 주력 몫이 남는 만큼 가장 모자란 종목을 1주씩
+  // 계좌가 작을 때만(어느 종목이든 목표 금액이 3주 값보다 작음). 큰 계좌는 밴드 규칙 그대로.
+  const small = Object.keys(weights).some((c) => eq * weights[c] < 3 * prices[c]);
+  if (lots && small && !out.length) {
+    const room = eq * Object.values(weights).reduce((a, w) => a + w, 0) - Object.keys(weights).reduce((a, c) => a + (pf.holdings[c]?.qty || 0) * prices[c], 0);
+    const lack = Object.keys(weights).map((c) => ({ c, d: eq * weights[c] - (pf.holdings[c]?.qty || 0) * prices[c] })).filter((x) => x.d > 0 && room >= unitCost(prices[x.c]) && affordable(pf.cash, prices[x.c]) >= 1).sort((a, b) => b.d - a.d)[0];
+    if (lack) out.push({ code: lack.c, side: 'buy', qty: 1, reason: reason + '(소액 1주)' });
+  }
+  return out;
 }
 
 function sellParts(pf, o, price) {

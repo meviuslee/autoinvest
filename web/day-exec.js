@@ -33,7 +33,7 @@
     $('dx-note').textContent = v.halted || (v.error ? `최근 오류: ${v.error}` :
       `c-orb 장부가 사면 모의계좌에서 같이 사고, 장부가 팔면 같이 팔아요. 계좌의 ${Math.round(v.share * 100)}% 몫, 고점 대비 -${Math.round(v.stop * 100)}%면 멈춰요.`);
     $('dx-value').textContent = v.start ? `${won(v.value)} (${pct(v.ret)})` : '첫 장중 점검 때 시작';
-    $('dx-today').textContent = v.today ? pct(v.today.end / v.today.start - 1) : '—';
+    $('dx-today').textContent = v.today ? pct((v.today.end - (v.today.in || 0)) / v.today.start - 1) : '—';
     $('dx-hold').textContent = h ? `${NAMES[h.code] || h.code} ${h.qty}주` : '없음';
     $('dx-dd').textContent = pct(v.drawdown);
     const f = v.fills[0];
