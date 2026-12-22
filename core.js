@@ -3486,7 +3486,7 @@ const F = { daytrade: `${D}/daytrade.json`, minutes: `${D}/minutes`, lab: `${D}/
 /* global __push */
 const emit = (event, data) => { if (typeof __push === 'function') __push({ type: 'emit', event, data }); };
 
-let engine, lab, daylab, equityLog, mode = 'watch', nextEngineAt = 0, nextBacktestAt = 0, started = false, bootstrapped = false;
+let engine, lab, daylab, equityLog, mode = 'trade', nextEngineAt = 0, nextBacktestAt = 0, started = false, bootstrapped = false;
 
 // 처음 설치한 폰에는 지난 분봉이 없다: 네이버에 남아 있는 최근 거래일(약 7일) 분봉을 받아 둔다(단타 전략의 전날 자료용).
 async function bootstrapMinutes() {
@@ -3511,7 +3511,8 @@ async function bootstrapMinutes() {
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 function init(opts = {}) {
-  mode = opts.mode === 'trade' ? 'trade' : 'watch';
+  // 폰이 직접 주문한다. 'watch'는 PC 시험용으로만 남긴다.
+  mode = opts.mode === 'watch' ? 'watch' : 'trade';
   const k = opts.kis;
   if (k && k.appKey && k.appSecret && k.account) {
     // 토큰은 Kotlin이 키와 함께 암호화해 보관한다
@@ -3609,7 +3610,7 @@ async function route(method, path, query, b) {
   if (key === 'GET /api/backtest') { const x = readJson(F.backtest); if (!x) throw new HttpError(404, '백테스트를 준비하고 있습니다.'); return x; }
   // 폰 안에서만 열리는 화면이라 PIN 대신 폰 잠금을 믿는다. 관찰 모드에서는 매매 조작을 막는다.
   if (key === 'POST /api/control' || key === 'POST /api/settings') {
-    if (mode !== 'trade') throw new HttpError(409, '관찰 모드에서는 매매를 조작할 수 없습니다. 실제 매매는 아직 PC 서버가 합니다.');
+    if (mode !== 'trade') throw new HttpError(409, '관찰 모드에서는 매매를 조작할 수 없습니다.');
     if (key === 'POST /api/settings') {
       if (!(typeof b.maxDrawdown === 'number' && b.maxDrawdown >= 0.02 && b.maxDrawdown <= 0.2)) throw new HttpError(400, '손실 한도는 2~20% 사이여야 합니다.');
       await engine.setMaxDrawdown(b.maxDrawdown);
