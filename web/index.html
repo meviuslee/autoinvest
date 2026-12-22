@@ -19,6 +19,7 @@
   <script src="/chart.js" defer></script>
   <script src="/lab.js" defer></script>
   <script src="/gate.js" defer></script>
+  <script src="/day-exec.js" defer></script>
   <script src="/daytrade.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -130,6 +131,18 @@
         <p id="control-help" class="fine"></p>
       </article>
 
+      <article class="card" id="dx-card" hidden>
+        <div class="section-head"><h2>단타 모의 주문 <span class="muted small">c-orb</span></h2><span id="dx-state" class="tag"></span></div>
+        <p id="dx-note" class="muted small"></p>
+        <dl class="facts">
+          <div><dt>단타 몫</dt><dd id="dx-value"></dd></div>
+          <div><dt>오늘</dt><dd id="dx-today"></dd></div>
+          <div><dt>보유</dt><dd id="dx-hold"></dd></div>
+          <div><dt>고점 대비</dt><dd id="dx-dd"></dd></div>
+        </dl>
+        <p id="dx-last" class="fine"></p>
+        <button type="button" id="dx-btn" class="secondary"></button>
+      </article>
       <article class="card" id="gate-card" hidden>
         <div class="section-head"><h2>시장 게이트 <span class="muted small">드라이런</span></h2><span id="gate-state" class="tag"></span></div>
         <p id="gate-note" class="muted small"></p>
