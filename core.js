@@ -3629,3 +3629,4 @@ async function route(method, path, query, b) {
 module.exports = { init, loop, api, emit };
 
 });
+globalThis.__begin = __begin; globalThis.__step = __step; globalThis.__load = __load;
