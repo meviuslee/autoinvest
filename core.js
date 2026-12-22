@@ -4685,6 +4685,12 @@ const US = [['XLK', '기술'], ['SMH.O', '반도체'], ['XLF', '금융'], ['XLE'
 const KR_BENCH = '069500', US_BENCH = 'SPY';
 const CRASH = -0.10;
 const NEWS_URL = 'https://meviuslee.github.io/autoinvest-news/latest.json';   // 평일 18시 GitHub에서 Claude가 만든 뉴스·정책 분석
+const BRIEF_URL = 'https://meviuslee.github.io/autoinvest-news/brief-latest.json';   // 평일 07:30 모닝 브리프(간밤 미국장 → 오늘 국내장)
+async function briefFetch() {
+  const r = await fetch(BRIEF_URL + '?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`모닝 브리프 ${r.status}`);
+  return r.json();
+}
 async function newsFetch() {
   const r = await fetch(NEWS_URL + '?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`뉴스 분석 ${r.status}`);
@@ -4726,9 +4732,9 @@ function board(list, data, bench) {
 }
 
 class SectorLab {
-  constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, news = newsFetch, notify = () => {} }) {
-    Object.assign(this, { save, now, kr, us, news, notify });
-    this.nextNewsAt = 0;
+  constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, news = newsFetch, brief = briefFetch, notify = () => {} }) {
+    Object.assign(this, { save, now, kr, us, news, brief, notify });
+    this.nextNewsAt = 0; this.nextBriefAt = 0;
     this.s = state && state.v === 1 ? state : { v: 1, checked: null, view: null, crashed: [] };
     this.busy = false;
   }
@@ -4746,8 +4752,22 @@ class SectorLab {
       }
     } catch (e) { this.newsError = e.message; }
   }
+  // 모닝 브리프: 평일 07:20~11:00 사이, 오늘 것이 올 때까지 10분마다. 정보용(매매에는 안 쓴다, 채점 후 판단).
+  async briefTick() {
+    const t = this.now(), m = M.minuteKst(t), w = M.weekday(M.dayKst(t));
+    if (w < 1 || w > 5 || m < 7 * 60 + 20 || m > 11 * 60 || t < this.nextBriefAt || this.s.brief?.day === M.dayKst(t)) return;
+    this.nextBriefAt = t + 10 * 60e3;
+    try {
+      const b = await this.brief();
+      if (b?.v === 1 && b.day === M.dayKst(t)) {
+        this.s.brief = b; this.save(this.s);
+        this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
+      }
+    } catch (e) { this.briefError = e.message; }
+  }
   async tick() {
     await this.newsTick();
+    await this.briefTick();
     const t = this.now(), m = M.minuteKst(t), today = M.dayKst(t).replace(/-/g, ''), w = M.weekday(M.dayKst(t));
     if (this.busy || (w >= 1 && w <= 5 && m >= 9 * 60 && m < 15 * 60 + 40)) return;
     const slot = today + (m >= 15 * 60 + 40 ? 'pm' : 'am');
@@ -4771,7 +4791,7 @@ class SectorLab {
     this.s.crashed = crashed.map(([g, r]) => g + r.code);
     this.s.view = { updatedAt: M.isoKst(this.now()), kr, us, missing: errors };
   }
-  view() { return { ...(this.s.view || {}), news: this.s.news || null, newsError: this.newsError || null, error: this.error || null }; }
+  view() { return { ...(this.s.view || {}), news: this.s.news || null, newsError: this.newsError || null, brief: this.s.brief || null, briefError: this.briefError || null, error: this.error || null }; }
 }
 
 module.exports = { SectorLab, metrics, board, KR, US };

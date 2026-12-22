@@ -22,6 +22,7 @@
   <script src="/day-exec.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
+  <script src="/brief.js" defer></script>
   <script src="/daytrade.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -118,6 +119,12 @@
           </div>
         </div>
         <div id="equity-chart" class="chart"></div>
+      </article>
+
+      <article class="card" id="mb-card" hidden>
+        <div class="section-head"><h2>모닝 브리프 <span class="muted small">평일 7:30 · 정보용</span></h2></div>
+        <p id="mb-note" class="muted small"></p>
+        <div id="mb-body"></div>
       </article>
 
       <article class="card">
