@@ -360,6 +360,21 @@
         : `목표까지 ${((s.weekTarget - s.weekReturn) * 100).toFixed(2)}%p 남았어요.`;
     } else if (validWeek) description = '이번 주 누적 수익률입니다.';
     text('week-description', description);
+    const bm = s.benchmark;
+    text('bench-since', bm ? `${day(bm.since)}부터` : '');
+    if (!bm || !finite(bm.mine)) {
+      $('bench-facts').replaceChildren();
+      text('bench-verdict', bm ? '오늘부터 기록을 쌓고 있어요. 내일부터 비교가 보여요.' : '장이 열린 날 기록이 쌓이면 비교가 보여요.');
+    } else {
+      $('bench-facts').replaceChildren(
+        fact('내 계좌', percent(bm.mine, true), bm.mine),
+        fact('그냥 KODEX 200', percent(bm.k200, true), bm.k200),
+        fact('반반 (KODEX 200 + 미국 S&P500)', percent(bm.mix, true), bm.mix)
+      );
+      const d1 = (bm.mine - bm.k200) * 100, d2 = (bm.mine - bm.mix) * 100;
+      const sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(2)}%p`;
+      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${sg(d1)}, 반반보다 ${sg(d2)}.${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
+    }
     message('status-reason', s.status !== 'halted' ? s.statusReason : '');
     text('last-check', stamp(s.lastCheckAt));
     text('rebalance', s.nextRebalance ? day(s.nextRebalance) : '미정');

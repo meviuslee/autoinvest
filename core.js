@@ -547,10 +547,15 @@ class DayExecutor {
     const bal = await this.broker.balance();
     this.held = bal.holdings.filter((h) => this.codes.includes(h.code));
     const heldValue = this.held.reduce((a, h) => a + h.qty * h.price, 0);
+    if (s.cash !== null && (s.share ?? 0.45) !== this.share && !heldValue && !s.intents.length) {
+      this.notify('단타 몫 다시 잡기', `계좌의 ${Math.round((s.share ?? 0.45) * 100)}% → ${Math.round(this.share * 100)}%`);
+      s.cash = null;
+    }
     if (s.cash === null) {
       const total = bal.cash + bal.holdings.reduce((a, h) => a + h.qty * h.price, 0);
       s.start = s.peak = Math.round(total * this.share);
       s.cash = s.start - heldValue;
+      s.share = this.share;
       s.units = s.start; s.peakNav = 1; s.flowN = (this.engine?.s?.flows || []).length;   // 이미 있던 입금은 시작 금액에 들어 있다
       this.notify('단타 모의 주문 시작', `단타 몫 ${s.start.toLocaleString('ko-KR')}원 (계좌의 ${Math.round(this.share * 100)}%)`);
     }
@@ -641,6 +646,7 @@ const M = require('./market');
 const OPEN = 9 * 60 + 10, CLOSE = 15 * 60 + 15;   // 개장 직후/마감 직전은 피한다
 const CODES = S.ASSETS.map((a) => a.code);
 const nameOf = (c) => S.assetOf(c).name;
+const BENCH = ['069500', '143850'];
 
 function newState(now) {
   return {
@@ -796,8 +802,25 @@ class Engine {
 
   recordEquity() {
     const h = this.s.equityHistory, e = { date: this.s.marketDate, equity: Math.round(this.equity()) };
+    const bm = this.benchPrices(e.date);
+    if (bm) e.bm = bm;
     if (h.length && h.at(-1).date === e.date) h[h.length - 1] = e;
     else if (!h.length || h.at(-1).date < e.date) h.push(e);
+  }
+
+  // 비교 기준 가격: 그날 종가(없으면 지금 가격). 두 종목이 다 있어야 기록
+  benchPrices(date) {
+    const s = this.s, out = {};
+    for (const c of BENCH) { const p = s.bars?.[c]?.[date] ?? s.prices?.[c]; if (!(p > 0)) return null; out[c] = p; }
+    return out;
+  }
+  // 내 계좌(입출금 뺀 기준가) vs 그냥 KODEX 200 vs 반반(KODEX 200 + S&P500) — 기록이 쌓인 첫날부터
+  benchmark() {
+    const h = this.s.equityHistory.filter((e) => e.bm), a = h[0], b = h.at(-1);
+    if (!a || a === b) return a ? { since: a.date, days: 1 } : null;
+    const v = (e) => e.nav ?? e.equity;
+    const r = (c) => b.bm[c] / a.bm[c] - 1;
+    return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix: (r('069500') + r('143850')) / 2 };
   }
 
   // 즉시 적용한다. 멈추는 조작은 저장에 실패해도 메모리에서는 유지한다.
@@ -856,7 +879,7 @@ class Engine {
       updatedAt: M.isoKst(now), lastCheckAt: s.lastCheckAt, lastError: s.lastError, marketOpen: this.canTrade(),
       initialCash: s.initialCash, equity: Math.round(eq), cash: Math.round(s.cash),
       totalReturn: eq / s.initialCash - 1, weekReturn: prev ? eq / prev.equity - 1 : null, goal: S.goalOf(s), weekTarget: S.weeklyOf(S.goalOf(s)),
-      drawdown: Math.min(0, eq / s.peak - 1), maxDrawdown: s.maxDrawdown, nextRebalance: next,
+      drawdown: Math.min(0, eq / s.peak - 1), maxDrawdown: s.maxDrawdown, nextRebalance: next, benchmark: this.benchmark(),
       holdings: S.ASSETS.filter((a) => s.holdings[a.code]).map((a) => {
         const h = s.holdings[a.code], price = s.prices[a.code], value = h.qty * price;
         return { code: a.code, name: a.name, qty: h.qty, avgPrice: Math.round(h.avgPrice), price, value,
@@ -5132,7 +5155,7 @@ const { CoreLab } = require('./core-lab');
 const { SectorLab } = require('./sector-lab');
 const { fetchUniverse } = require('./universe-refresh');
 // 계좌 나누기(사용자 결정 2026-12-22): 주력 ETF 45% · 단타 45% · 현금 10%
-const CORE_SHARE = 0.45, DAY_SHARE = 0.45;
+const CORE_SHARE = 0.85, DAY_SHARE = 0.10;   // 2026-12-23: 핵심 85 / 실험(단타) 10 / 현금 5 — 검증 안 된 건 작게
 const M = require('./market');
 
 const D = 'data';

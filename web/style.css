@@ -300,6 +300,11 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 12px; }
 .goal-plan .goal-level { font-weight: 750; font-size: 1.02rem; margin-bottom: 6px; }
 .goal-plan .lv0 { color: var(--accent); } .goal-plan .lv1 { color: var(--gain); } .goal-plan .lv2, .goal-plan .lv3 { color: var(--loss); }
 .goal-plan .facts { margin: 10px 0 6px; }
+.principles summary { list-style: none; cursor: pointer; }
+.principles summary::-webkit-details-marker { display: none; }
+.principles summary h2 { display: inline; }
+.principles ol { margin: 12px 0 0; padding-left: 20px; line-height: 1.6; font-size: .92rem; }
+.principles li { margin-bottom: 8px; }
 .backtest-chart { margin: 18px 0 24px; }
 .years { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 6px; }
 .years summary { min-height: 44px; line-height: 44px; cursor: pointer; font-size: .9rem; font-weight: 650; }
