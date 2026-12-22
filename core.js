@@ -4669,6 +4669,92 @@ async function backfill(kis, store, days, { codes = CODES, stop = () => !quietNo
 module.exports = { MinuteStore, fetchDay, backfill, quietNow, CODES };
 
 });
+__def("sector-lab", function (module, exports, require, __dirname) {
+'use strict';
+// 산업 흐름(매일 갱신, 정보·경고용 — 매매 규칙에는 쓰지 않는다: sector-mom 백테스트 실패, docs/STRATEGY-PIPELINE.md).
+// 장 마감 뒤 하루 한 번 국내·미국 산업 ETF 일봉으로 1주·1개월·3개월 수익률, 시장 대비, 200일선, 급락을 계산한다.
+// 뉴스·정책 호재/악재는 가격에 먼저 반영된다는 가정의 측정 가능한 대리 지표다.
+const M = require('./market');
+const { parseFchart } = require('./market-gate');
+
+const KR = [['091160', '반도체'], ['091170', '은행'], ['091180', '자동차'], ['117700', '건설'], ['102970', '증권'], ['117680', '철강'],
+  ['117460', '에너지화학'], ['140710', '운송'], ['305720', '2차전지'], ['244580', '바이오'], ['157490', '소프트웨어'], ['228790', '화장품'],
+  ['143860', '헬스케어'], ['139230', '중공업'], ['102960', '기계장비'], ['228810', '미디어'], ['227560', '생활소비재'], ['449450', '방산'], ['466920', '조선']];
+const US = [['XLK', '기술'], ['SMH.O', '반도체'], ['XLF', '금융'], ['XLE', '에너지'], ['XLV', '헬스케어'], ['XLI', '산업재'], ['ITA', '방산'],
+  ['XLY', '임의소비재'], ['XLP', '필수소비재'], ['XLU', '유틸리티'], ['XLB', '소재'], ['XLC', '통신']];
+const KR_BENCH = '069500', US_BENCH = 'SPY';
+const CRASH = -0.10;   // 1개월 -10% 이하면 급락 경고
+
+async function krDaily(code) {
+  const r = await fetch(`https://fchart.stock.naver.com/sise.nhn?symbol=${code}&timeframe=day&count=260&requestType=0`, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`${code} ${r.status}`);
+  return parseFchart(await r.text()).map((x) => [x.d, x.c]);
+}
+async function usDaily(sym) {
+  const end = M.dayKst().replace(/-/g, ''), start = M.addDays(M.dayKst(), -400).replace(/-/g, '');
+  const r = await fetch(`https://api.stock.naver.com/chart/foreign/item/${sym}/day?startDateTime=${start}0000&endDateTime=${end}2359`, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`${sym} ${r.status}`);
+  return (await r.json()).filter((x) => x.closePrice > 0).map((x) => [x.localDate, x.closePrice]);
+}
+
+function metrics(rows) {
+  const c = rows.map((x) => x[1]), n = c.length, last = c[n - 1];
+  const back = (k) => (n > k ? last / c[n - 1 - k] - 1 : null);
+  const ma200 = n >= 200 ? c.slice(-200).reduce((a, b) => a + b, 0) / 200 : null;
+  return { day: rows[n - 1][0], w1: back(5), m1: back(21), m3: back(63), above200: ma200 ? last > ma200 : null, fromHigh: last / Math.max(...c.slice(-250)) - 1 };
+}
+function board(list, data, bench) {
+  const b = data[bench] ? metrics(data[bench]) : null;
+  const rows = list.filter(([c]) => data[c]?.length > 70).map(([code, name]) => {
+    const x = metrics(data[code]);
+    return { code, name, ...x, rel3m: b && x.m3 != null && b.m3 != null ? x.m3 - b.m3 : null };
+  }).sort((p, q) => (q.rel3m ?? -9) - (p.rel3m ?? -9));
+  rows.forEach((r, i) => {
+    r.tags = [];
+    if (i < 3) r.tags.push('강세');
+    if (i >= rows.length - 3) r.tags.push('약세');
+    if (r.m1 != null && r.m1 <= CRASH) r.tags.push('급락');
+    if (r.above200 === false) r.tags.push('200일선 아래');
+  });
+  return { bench: b, rows };
+}
+
+class SectorLab {
+  constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, notify = () => {} }) {
+    Object.assign(this, { save, now, kr, us, notify });
+    this.s = state && state.v === 1 ? state : { v: 1, checked: null, view: null, crashed: [] };
+    this.busy = false;
+  }
+  async tick() {
+    const t = this.now(), m = M.minuteKst(t), today = M.dayKst(t).replace(/-/g, ''), w = M.weekday(M.dayKst(t));
+    if (this.busy || (w >= 1 && w <= 5 && m >= 9 * 60 && m < 15 * 60 + 40)) return;
+    const slot = today + (m >= 15 * 60 + 40 ? 'pm' : 'am');
+    if (this.s.checked === slot) return;
+    this.busy = true;
+    try { await this.#run(); this.s.checked = slot; this.error = null; this.save(this.s); }
+    catch (e) { this.error = e.message; console.error('산업 흐름:', e.message); }
+    finally { this.busy = false; }
+  }
+  async #run() {
+    const data = {}, errors = [];
+    const get = async (fn, code) => { try { data[code] = await fn(code); } catch (e) { errors.push(code); } };
+    for (const [c] of [...KR, [KR_BENCH]]) await get(this.kr, c);
+    for (const [s] of [...US, [US_BENCH]]) await get(this.us, s);
+    if (!data[KR_BENCH] || !data[US_BENCH]) throw new Error('시장 기준 일봉을 받지 못했습니다.');
+    const kr = board(KR, data, KR_BENCH), us = board(US, data, US_BENCH);
+    // 새로 급락 경고가 붙은 산업만 알린다(하루 한 번 묶어서)
+    const crashed = [...kr.rows.map((r) => ['국내', r]), ...us.rows.map((r) => ['미국', r])].filter(([, r]) => r.tags.includes('급락'));
+    const fresh = crashed.filter(([g, r]) => !this.s.crashed.includes(g + r.code));
+    if (fresh.length) this.notify('산업 급락 경고', fresh.map(([g, r]) => `${g} ${r.name} ${(r.m1 * 100).toFixed(1)}%/1개월`).join(', ') + ' — 해당 산업 비중이 큰 보유가 있으면 확인하세요.');
+    this.s.crashed = crashed.map(([g, r]) => g + r.code);
+    this.s.view = { updatedAt: M.isoKst(this.now()), kr, us, missing: errors };
+  }
+  view() { return { ...(this.s.view || {}), error: this.error || null }; }
+}
+
+module.exports = { SectorLab, metrics, board, KR, US };
+
+});
 __def("store", function (module, exports, require, __dirname) {
 'use strict';
 const fs = require('fs');
@@ -4963,6 +5049,7 @@ const { MinuteStore } = require('./minutes');
 const { MarketGate } = require('./market-gate');
 const { DayExecutor } = require('./day-exec');
 const { CoreLab } = require('./core-lab');
+const { SectorLab } = require('./sector-lab');
 const { fetchUniverse } = require('./universe-refresh');
 // 계좌 나누기(사용자 결정 2026-12-22): 주력 ETF 45% · 단타 45% · 현금 10%
 const CORE_SHARE = 0.45, DAY_SHARE = 0.45;
@@ -4970,12 +5057,12 @@ const M = require('./market');
 
 const D = 'data';
 const F = { daytrade: `${D}/daytrade.json`, minutes: `${D}/minutes`, lab: `${D}/lab.json`, intraday: `${D}/intraday.json`,
-  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json` };
+  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json`, sectors: `${D}/sector-lab.json` };
 // Kotlin에 알리기(기다리지 않음). PC 시험 host에서도 같은 요청으로 받는다.
 /* global __push */
 const emit = (event, data) => { if (typeof __push === 'function') __push({ type: 'emit', event, data }); };
 
-let coreLab, dayExec, gate, engine, lab, daylab, equityLog, mode = 'trade', nextEngineAt = 0, nextBacktestAt = 0, started = false, bootstrapped = false;
+let sectorLab, coreLab, dayExec, gate, engine, lab, daylab, equityLog, mode = 'trade', nextEngineAt = 0, nextBacktestAt = 0, started = false, bootstrapped = false;
 
 // 처음 설치한 폰에는 지난 분봉이 없다: 네이버에 남아 있는 최근 거래일(약 7일) 분봉을 받아 둔다(단타 전략의 전날 자료용).
 async function bootstrapMinutes() {
@@ -5019,6 +5106,7 @@ function init(opts = {}) {
     dayExec = new DayExecutor({ broker: engine.broker, lab: daylab, engine, share: DAY_SHARE, state: readJson(F.dayExec), save: (s) => writeJson(F.dayExec, s),
       notify: (title, text) => emit('notify', { title, text }) });
   }
+  try { sectorLab ||= new SectorLab({ state: readJson(F.sectors), save: (s) => writeJson(F.sectors, s), notify: (title, text) => emit('notify', { title, text }) }); } catch (e) { console.error('산업 흐름:', e.message); }
   try { coreLab ||= new CoreLab({ state: readJson(F.coreLab), save: (s) => writeJson(F.coreLab, s) }); } catch (e) { console.error('주력 후보:', e.message); }
   try { gate ||= new MarketGate({ universe: readJson(F.universe)?.stocks || require('./universe.json').stocks, state: readJson(F.gate), save: (s) => writeJson(F.gate, s) }); } catch (e) { console.error('시장 게이트:', e.message); }
   if (!started) engine.log('info', `폰 엔진 시작 (${mode === 'trade' ? '실제 모의 주문' : '관찰 모드: 주문하지 않음'})`);
@@ -5101,6 +5189,7 @@ async function loop() {
   if (daylab) jobs.push(daylab.tick().then(() => dayExec?.tick()));
   if (lab) jobs.push(Promise.resolve().then(() => lab.tick()));
   if (coreLab) jobs.push(coreLab.tick());
+  if (sectorLab) jobs.push(sectorLab.tick());
   jobs.push(refreshUniverse(active));
   if (gate) { const before = gate.s.history.at(-1); jobs.push(gate.tick().then(() => gateNotice(before))); }
   if (now >= nextEngineAt) {
@@ -5160,6 +5249,7 @@ async function route(method, path, query, b) {
   if (key === 'GET /api/lab') { if (!lab) throw new HttpError(503, '전략 비교를 준비하지 못했습니다.'); return lab.view(); }
   if (key === 'GET /api/gate') { if (!gate) throw new HttpError(503, '시장 게이트를 준비하지 못했습니다.'); return gate.view(); }
   if (key === 'GET /api/daytrade') { if (!daylab) throw new HttpError(503, '단타 장부를 준비하지 못했습니다.'); return daylab.view(); }
+  if (key === 'GET /api/sectors') { if (!sectorLab) throw new HttpError(503, '산업 흐름을 준비하지 못했습니다.'); return sectorLab.view(); }
   if (key === 'GET /api/core-lab') { if (!coreLab) throw new HttpError(503, '주력 후보 비교를 준비하지 못했습니다.'); return coreLab.view(); }
   if (key === 'GET /api/day-exec') return dayExec ? dayExec.view() : { off: true };
   if (key === 'POST /api/day-exec') {

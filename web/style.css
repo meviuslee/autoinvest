@@ -457,3 +457,9 @@ noscript { display: block; padding: 24px; text-align: center; }
 .cl-table th, .cl-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); white-space: nowrap; }
 .cl-table th:first-child, .cl-table td:first-child { text-align: left; white-space: normal; }
 .cl-table .gain { color: var(--gain, #d33); } .cl-table .loss { color: var(--loss, #36c); }
+
+/* 산업 흐름 */
+.sx-tabs { display: flex; gap: 6px; margin: 6px 0; }
+.sx-tabs button[aria-pressed="true"] { outline: 2px solid var(--gain, #d33); }
+.sx-tag { display: inline-block; font-size: 0.72rem; padding: 1px 5px; border-radius: 6px; margin-left: 2px; background: var(--soft, rgba(127,127,127,.15)); }
+.sx-tag.up { color: var(--gain, #d33); } .sx-tag.down { color: var(--loss, #36c); }

@@ -21,6 +21,7 @@
   <script src="/gate.js" defer></script>
   <script src="/day-exec.js" defer></script>
   <script src="/core-lab.js" defer></script>
+  <script src="/sectors.js" defer></script>
   <script src="/daytrade.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -150,6 +151,15 @@
         <div class="cl-wrap"><table class="cl-table">
           <thead><tr><th>후보</th><th>연</th><th>1년</th><th>최대낙폭</th><th>샤프</th><th>실시간</th></tr></thead>
           <tbody id="cl-rows"></tbody>
+        </table></div>
+      </article>
+      <article class="card" id="sx-card" hidden>
+        <div class="section-head"><h2>산업 흐름 <span class="muted small">매일 갱신 · 정보용</span></h2></div>
+        <p id="sx-note" class="muted small"></p>
+        <div class="sx-tabs"><button type="button" class="secondary" data-sx="kr" aria-pressed="true">국내</button><button type="button" class="secondary" data-sx="us" aria-pressed="false">미국</button></div>
+        <div class="cl-wrap"><table class="cl-table">
+          <thead><tr><th>산업</th><th>1개월</th><th>3개월</th><th>시장 대비</th><th>상태</th></tr></thead>
+          <tbody id="sx-rows"></tbody>
         </table></div>
       </article>
       <article class="card" id="gate-card" hidden>

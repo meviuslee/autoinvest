@@ -1,8 +1,8 @@
 {
- "version": 511412,
- "built": "2026-12-22T03:32:34.678Z",
+ "version": 511417,
+ "built": "2026-12-22T03:37:35.757Z",
  "files": {
-  "core.js": "754bb5e033fcf04c9e64a4f30cf9775185b20480d85a65c1f39a946f8ae3a4bb",
+  "core.js": "d0e658ab28db235ca3b1e535cc4b491b8776530e10a9279e21e06b83eb05e2b0",
   "web/app.js": "60ee6360b87869fd87f31ff6793944aaf1575c8ec16d5db59eadcb6561aff30a",
   "web/chart.css": "3ed759244141e1175c897a5eec2634f780fee3c75005827b4370228ab843b930",
   "web/chart.js": "6171020cb912ca033d29f1822df2fe3bc27ad8c76138f889d79682f556832e92",
@@ -13,10 +13,11 @@
   "web/gate.js": "9db2ca030bc858898aad86cedaba4dc27266bca5885b16aaf004ef5cddda9bdb",
   "web/icon-180.png": "3eca3f471ca31a835cd1191d757bc62fa5ea3499d19d330448eda58011b39d4e",
   "web/icon.svg": "1aca5eade9ce019b2d0a6b4d7c7f78a1b90e338a024a21c5c8e77e864ab95763",
-  "web/index.html": "1f48c0cdeac6ef8ad0a3679baeb86ee934db3bf2f238e95d9e526c76004de317",
+  "web/index.html": "e083adf4ece4a7d33de144e04c774d51cee0c27d0776e07460ba5d025110ddaf",
   "web/lab.css": "a0cbcc237d15183fe4d52c4c54017e89cc378658d9258ba7b46e2080580c9c7d",
   "web/lab.js": "367c841cd1bc90dc497163de9a5d4928c320008072a2747180adf83badeb34f9",
   "web/manifest.json": "7daab339d168310d4ce30ed142ce5e55158d2fdcbf1bed9e0feb216b153858ea",
-  "web/style.css": "d99788efbda0c86aa4e93b1ffbede0222556c49a9aaf35bdf3381528077ea5a2"
+  "web/sectors.js": "4ca0c938769cc92edf93f3f6456d3ed3893768f8bcc1db54a0ace0d564beddc8",
+  "web/style.css": "48f9a0335dcee433f7924b8bb220da132e1bb9ac42f4c546f83d85bf0e86d15e"
  }
 }
