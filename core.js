@@ -4851,17 +4851,22 @@ class SectorLab {
       }
     } catch (e) { this.newsError = e.message; }
   }
-  // 모닝 브리프: 평일 07:20~11:00 사이, 오늘 것이 올 때까지 10분마다. 정보용(매매에는 안 쓴다, 채점 후 판단).
+  // 모닝 브리프: 평일 07:20~15:30 사이, 오늘 것이 올 때까지 10분마다(GitHub 예약 실행이 몇 시간씩 늦기도 함).
+  // 받은 게 하나도 없으면 시간과 상관없이 1시간마다 받아 '지난 브리프'라도 보여 준다. 알림은 오늘 것만. 정보용(매매에는 안 쓴다).
   async briefTick() {
-    const t = this.now(), m = M.minuteKst(t), w = M.weekday(M.dayKst(t));
-    if (w < 1 || w > 5 || m < 7 * 60 + 20 || m > 11 * 60 || t < this.nextBriefAt || this.s.brief?.day === M.dayKst(t)) return;
-    this.nextBriefAt = t + 10 * 60e3;
+    const t = this.now(), today = M.dayKst(t), m = M.minuteKst(t), w = M.weekday(today);
+    if (this.s.brief?.day === today) return;
+    const inWin = w >= 1 && w <= 5 && m >= 7 * 60 + 20 && m <= 15 * 60 + 30;
+    const key = inWin ? "nextBriefAt" : "nextBriefIdleAt";   // 창 안(10분)과 창 밖(1시간) 간격을 따로 센다
+    if ((!inWin && this.s.brief) || t < (this[key] || 0)) return;
+    this[key] = t + (inWin ? 10 : 60) * 60e3;
     try {
       const b = await this.brief();
-      if (b?.v === 1 && b.day === M.dayKst(t)) {
+      if (b?.v === 1 && b.day && (!this.s.brief || b.day > this.s.brief.day)) {
         this.s.brief = b; this.save(this.s);
-        this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
+        if (b.day === today) this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
       }
+      this.briefError = null;
     } catch (e) { this.briefError = e.message; }
   }
   async tick() {
