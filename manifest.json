@@ -1,21 +1,22 @@
 {
- "version": 511386,
- "built": "2026-12-22T03:06:15.620Z",
+ "version": 511412,
+ "built": "2026-12-22T03:32:34.678Z",
  "files": {
-  "core.js": "8eab2c530e2e11fcb87258b22e28907abf8e09bda156dd86168a9a7502f8667f",
+  "core.js": "754bb5e033fcf04c9e64a4f30cf9775185b20480d85a65c1f39a946f8ae3a4bb",
   "web/app.js": "60ee6360b87869fd87f31ff6793944aaf1575c8ec16d5db59eadcb6561aff30a",
   "web/chart.css": "3ed759244141e1175c897a5eec2634f780fee3c75005827b4370228ab843b930",
   "web/chart.js": "6171020cb912ca033d29f1822df2fe3bc27ad8c76138f889d79682f556832e92",
+  "web/core-lab.js": "17f161396186b510f30fedb7e00d54f3e2c0214d84827e1ecfdc524b6f454dc4",
   "web/day-exec.js": "d751e5ebe8d4073a83af44fe96ab9bf3d022c4308798226a61f3ee1f7af89d0e",
   "web/daytrade.css": "33b5b29c734c44a62ac57d7f540bfb12440bbdaed14d5c65d348b8f79e628d90",
   "web/daytrade.js": "f2cca53ad13eff2e6ff76adc8f8256aabf7aa9be02cb95c2173736b9abcb7cec",
   "web/gate.js": "9db2ca030bc858898aad86cedaba4dc27266bca5885b16aaf004ef5cddda9bdb",
   "web/icon-180.png": "3eca3f471ca31a835cd1191d757bc62fa5ea3499d19d330448eda58011b39d4e",
   "web/icon.svg": "1aca5eade9ce019b2d0a6b4d7c7f78a1b90e338a024a21c5c8e77e864ab95763",
-  "web/index.html": "bd24617c18dc5810619e982071b7528a88997064f2d13a07c3d8cc800b937785",
+  "web/index.html": "1f48c0cdeac6ef8ad0a3679baeb86ee934db3bf2f238e95d9e526c76004de317",
   "web/lab.css": "a0cbcc237d15183fe4d52c4c54017e89cc378658d9258ba7b46e2080580c9c7d",
   "web/lab.js": "367c841cd1bc90dc497163de9a5d4928c320008072a2747180adf83badeb34f9",
   "web/manifest.json": "7daab339d168310d4ce30ed142ce5e55158d2fdcbf1bed9e0feb216b153858ea",
-  "web/style.css": "25dbcffb603f3fe648c2ef606edcfe3a12ffd0b5a3f502bff3bbfb2d10df0a2d"
+  "web/style.css": "d99788efbda0c86aa4e93b1ffbede0222556c49a9aaf35bdf3381528077ea5a2"
  }
 }

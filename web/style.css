@@ -450,3 +450,10 @@ noscript { display: block; padding: 24px; text-align: center; }
     scroll-behavior: auto !important;
   }
 }
+
+/* 주력 후보 비교 표 */
+.cl-wrap { overflow-x: auto; }
+.cl-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.cl-table th, .cl-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); white-space: nowrap; }
+.cl-table th:first-child, .cl-table td:first-child { text-align: left; white-space: normal; }
+.cl-table .gain { color: var(--gain, #d33); } .cl-table .loss { color: var(--loss, #36c); }
