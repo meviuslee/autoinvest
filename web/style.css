@@ -478,3 +478,916 @@ noscript { display: block; padding: 24px; text-align: center; }
 
 .mb-head { font-weight: 700; margin: 4px 0; } .mb-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .mb-chips .sx-tag { margin-left: 0; }
 #mb-body button { margin: 4px 0 8px; }
+
+/* ===================== 프리미엄 테마 (2026-12-23) =====================
+   프라이빗 뱅킹 느낌: 아이보리 바탕 · 잉크 네이비 · 샴페인 골드. 구조는 그대로, 색·질감·숫자 타이포만 덮어쓴다.
+   되돌리려면 이 블록만 지우면 된다. */
+:root {
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --soft: #f2efe8;
+  --line: #e8e3d9;
+  --text: #141821;
+  --muted: #6b6f78;
+  --subtle: #8a8d94;
+  --accent: #1f3a5f;
+  --accent-strong: #172c4b;
+  --accent-soft: #e9edf4;
+  --gold: #a8834a;
+  --gold-soft: #f5eddf;
+  --gain: #c8323e;
+  --loss: #2a5db0;
+  --danger: #b8323d;
+  --danger-soft: #fbefee;
+  --warning: #8a5a12;
+  --warning-soft: #fbf1dd;
+  --shadow: 0 1px 2px rgba(20, 24, 33, .04), 0 10px 28px rgba(20, 24, 33, .05);
+  --radius: 20px;
+  --hero-a: #1d2c47;
+  --hero-b: #0e1625;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d12;
+    --surface: #13171f;
+    --soft: #1b2029;
+    --line: #262c37;
+    --text: #f2efe8;
+    --muted: #a5a8b0;
+    --subtle: #8c9099;
+    --accent: #d6b98a;
+    --accent-strong: #c4a26b;
+    --accent-soft: #2a2419;
+    --gold: #d6b98a;
+    --gold-soft: #2a2419;
+    --gain: #ff7f88;
+    --loss: #86acff;
+    --danger: #ff858e;
+    --danger-soft: #3a2226;
+    --warning: #f0c478;
+    --warning-soft: #33291a;
+    --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 30px rgba(0, 0, 0, .35);
+    --hero-a: #1a2335;
+    --hero-b: #0d121b;
+  }
+  .primary { color: #10131a; }
+}
+body { letter-spacing: -.02em; }
+h1, h2 { font-weight: 700; letter-spacing: -.03em; }
+.card, .login-card { border-color: var(--line); box-shadow: var(--shadow); }
+.section-head h2 { font-size: 1.02rem; }
+
+/* 상단 바·하단 탭: 반투명 유리 */
+.topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); }
+.bottom-nav { background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: saturate(160%) blur(16px); backdrop-filter: saturate(160%) blur(16px); }
+.bottom-nav button { position: relative; }
+.bottom-nav button[aria-current=page] { color: var(--text); font-weight: 750; }
+.bottom-nav button[aria-current=page]::after { content: ""; position: absolute; top: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
+.wide .bottom-nav button[aria-current=page]::after { top: 50%; left: 6px; transform: translateY(-50%); }
+.brand strong { font-weight: 800; letter-spacing: -.04em; }
+
+/* 작은 꼬리표: 골드 */
+.paper, .target { color: var(--gold); background: var(--gold-soft); letter-spacing: -.01em; }
+.running, .info { color: var(--accent); background: var(--accent-soft); }
+
+/* 총 평가금액 카드: 네이비 카드 + 골드 머리선 */
+.card.hero {
+  position: relative;
+  overflow: hidden;
+  color: #f4efe6;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(214, 185, 138, .16), transparent 55%), linear-gradient(150deg, var(--hero-a), var(--hero-b));
+  border: 1px solid rgba(214, 185, 138, .28);
+  box-shadow: 0 18px 40px rgba(14, 22, 37, .28);
+}
+.card.hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(214, 185, 138, .85), transparent); }
+.hero h1, .hero .return-row > span, .hero-split span { color: rgba(244, 239, 230, .62); }
+.hero h1 { letter-spacing: .02em; font-size: .86rem; }
+.hero .equity { color: #fbf7ef; font-weight: 650; letter-spacing: -.04em; }
+.hero .gain { color: #ff8f97 !important; }
+.hero .loss { color: #9dbcff !important; }
+.hero .hero-split { border-top-color: rgba(244, 239, 230, .12); }
+.hero .hero-split > div + div { border-left-color: rgba(244, 239, 230, .12); }
+.hero .hero-split strong { color: #fbf7ef; }
+.hero .status { background: rgba(255, 255, 255, .08); color: #e9dcc3; }
+.hero .status.halted, .hero .status.error { color: #ffb3b8; }
+.hero .status.paused, .hero .status.warn { color: #f3d08f; }
+
+/* 숫자: 큰 값은 조금 가볍게, 자리 맞춤 */
+.equity, .week-value, .facts dd, .item-value strong { font-variant-numeric: tabular-nums; }
+.week-value { font-weight: 650; }
+progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--gold)); }
+progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--gold)); }
+
+/* 버튼·입력 */
+.primary { background: var(--accent-strong); box-shadow: 0 6px 16px color-mix(in srgb, var(--accent-strong) 22%, transparent); }
+.secondary { background: var(--soft); border: 1px solid var(--line); }
+input { background: var(--surface); border-color: var(--line); }
+input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline-color: var(--gold); }
+
+/* 원칙 카드: 번호를 골드로 */
+.principles ol { list-style: none; padding-left: 0; counter-reset: p; }
+.principles li { counter-increment: p; display: grid; grid-template-columns: 26px 1fr; gap: 4px; }
+.principles li::before { content: counter(p); color: var(--gold); font-weight: 800; font-size: .9rem; line-height: 1.6; }
+.principles summary h2::after { content: "  ›"; color: var(--gold); }
+.principles[open] summary h2::after { content: "  ⌄"; }
+
+/* ==========================================================
+   투자마왕 PREMIUM V2 — Private Banking
+   Ivory · Ink Navy · Champagne Gold
+   기존 테마 CSS 마지막에 추가
+   ========================================================== */
+
+/* ───────── 01. 라이트 컬러 시스템 ───────── */
+
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --soft: #f1f2f4;
+  --line: #e3e3df;
+
+  --text: #151d2b;
+  --muted: #596373;
+  --subtle: #626c7a;
+
+  --accent: #203c60;
+  --accent-strong: #192f4d;
+  --accent-soft: #e8edf4;
+
+  --gold: #79581f;
+  --gold-soft: #f5efe3;
+  --champagne: #cfb17d;
+
+  --gain: #bd2938;
+  --loss: #2058ae;
+
+  --danger: #ae2735;
+  --danger-soft: #fbecee;
+
+  --warning: #805310;
+  --warning-soft: #faf0dc;
+
+  --radius: 16px;
+
+  --shadow:
+    0 1px 2px rgba(20, 32, 50, .025),
+    0 4px 12px rgba(20, 32, 50, .035);
+
+  --hero-a: #203653;
+  --hero-b: #101d31;
+  --hero-label: #c3cdda;
+  --hero-line: rgba(222, 231, 244, .18);
+  --hero-border: #344965;
+
+  --control-line: #838c99;
+  --focus-ring: #805c20;
+  --primary-text: #ffffff;
+  --nav-active: #192f4d;
+}
+
+
+/* ───────── 02. 다크 컬러 시스템 ───────── */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1017;
+    --surface: #171d27;
+    --soft: #212936;
+    --line: #2b3442;
+
+    --text: #f4f1eb;
+    --muted: #b2bac7;
+    --subtle: #a1abba;
+
+    --accent: #dfc394;
+    --accent-strong: #d4b47f;
+    --accent-soft: #352d21;
+
+    --gold: #dfc394;
+    --gold-soft: #352d21;
+    --champagne: #d9bc88;
+
+    --gain: #ff8992;
+    --loss: #91b5ff;
+
+    --danger: #ff929b;
+    --danger-soft: #40252d;
+
+    --warning: #f0cb92;
+    --warning-soft: #382d1e;
+
+    --shadow:
+      0 1px 0 rgba(255, 255, 255, .025) inset,
+      0 4px 12px rgba(0, 0, 0, .12);
+
+    --hero-a: #2a405f;
+    --hero-b: #17263d;
+    --hero-label: #d0d9e6;
+    --hero-line: rgba(225, 234, 247, .20);
+    --hero-border: #465b77;
+
+    --control-line: #7d899b;
+    --focus-ring: #e5c58f;
+    --primary-text: #161b24;
+    --nav-active: #f4e2bf;
+  }
+}
+
+
+/* ───────── 03. 기본 타이포그래피 ───────── */
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  letter-spacing: -.015em;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 {
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.35;
+}
+
+.page-title {
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.3;
+  margin-bottom: 20px;
+}
+
+.section-head {
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.section-head h2 {
+  font-size: 1.025rem;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.fine,
+.notes,
+.item-note,
+.item-meta,
+.code,
+.chart-labels {
+  color: var(--subtle);
+  line-height: 1.7;
+  letter-spacing: -.005em;
+}
+
+.fine,
+.notes {
+  font-size: .8125rem;
+  margin-top: 12px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+
+/* ───────── 04. 일반 카드 ───────── */
+
+.card,
+.login-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px 20px;
+}
+
+.card + .card {
+  margin-top: 0;
+}
+
+.page {
+  gap: 16px;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 30px 12px;
+  font-size: .925rem;
+  line-height: 1.65;
+}
+
+
+/* ───────── 05. 상단 브랜드 영역 ───────── */
+
+.topbar {
+  background: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.brand strong {
+  color: var(--text);
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+
+.paper {
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: .75rem;
+  letter-spacing: 0;
+  padding: 4px 8px;
+}
+
+.sync-row,
+.sync-info,
+.market {
+  color: var(--muted);
+  font-size: .8125rem;
+  letter-spacing: 0;
+}
+
+.emergency {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: 11px;
+  font-weight: 700;
+  min-height: 44px;
+  box-shadow: none;
+}
+
+
+/* ───────── 06. 총자산 카드 ───────── */
+
+.card.hero {
+  position: relative;
+  overflow: hidden;
+
+  padding: 24px 22px;
+  border-radius: 18px;
+
+  color: #f7f4ed;
+
+  background:
+    radial-gradient(
+      105% 95% at 100% 0%,
+      rgba(211, 183, 134, .105),
+      transparent 58%
+    ),
+    linear-gradient(
+      145deg,
+      var(--hero-a) 0%,
+      var(--hero-b) 100%
+    );
+
+  border: 1px solid var(--hero-border);
+
+  box-shadow:
+    0 2px 4px rgba(15, 29, 49, .06),
+    0 10px 24px rgba(15, 29, 49, .14);
+}
+
+.card.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(216, 188, 138, .45) 22%,
+    rgba(236, 211, 169, .90) 60%,
+    transparent 100%
+  );
+}
+
+.hero h1 {
+  color: var(--hero-label);
+  font-size: .875rem;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+
+.hero .equity {
+  color: #fffaf1;
+  font-size: clamp(1.8rem, 8.3vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+  margin-top: 12px;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.hero .return-row {
+  margin-top: 9px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero .return-row > span,
+.hero-split span {
+  color: var(--hero-label);
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.hero .hero-split {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top-color: var(--hero-line);
+}
+
+.hero .hero-split > div + div {
+  border-left-color: var(--hero-line);
+}
+
+.hero .hero-split strong {
+  color: #fffaf1;
+  font-size: 1.025rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero .status {
+  background: rgba(255, 255, 255, .09);
+  color: #f4dfb9;
+  border: 1px solid rgba(226, 200, 155, .19);
+  border-radius: 8px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .005em;
+  padding: 4px 9px;
+}
+
+.hero .status.halted,
+.hero .status.error {
+  color: #ffc0c5;
+  background: rgba(166, 42, 58, .22);
+}
+
+.hero .status.paused,
+.hero .status.warn {
+  color: #ffe0a9;
+  background: rgba(151, 107, 41, .23);
+}
+
+
+/* ───────── 07. 다크 총자산 카드 분리감 ───────── */
+
+@media (prefers-color-scheme: dark) {
+  .card.hero {
+    background:
+      radial-gradient(
+        110% 100% at 100% 0%,
+        rgba(224, 194, 143, .12),
+        transparent 58%
+      ),
+      linear-gradient(
+        145deg,
+        #2a405f 0%,
+        #20334e 48%,
+        #17263d 100%
+      );
+
+    border-color: #465b77;
+
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, .07) inset,
+      0 8px 22px rgba(0, 0, 0, .22);
+  }
+
+  .card.hero::before {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(222, 193, 143, .65) 30%,
+      rgba(240, 214, 170, .95) 65%,
+      transparent
+    );
+  }
+}
+
+
+/* ───────── 08. 금융 숫자와 수익률 ───────── */
+
+.equity,
+.week-value,
+.facts dd,
+.item-value strong,
+.return-row,
+.chart-labels,
+.code {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.week-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+  margin-bottom: 10px;
+}
+
+.facts dd {
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+
+.facts {
+  line-height: 1.6;
+  row-gap: 12px;
+}
+
+.gain {
+  color: var(--gain);
+}
+
+.loss {
+  color: var(--loss);
+}
+
+.hero .gain {
+  color: #ffadb3 !important;
+}
+
+.hero .loss {
+  color: #b5ceff !important;
+}
+
+
+/* ───────── 09. 배지와 상태 표시 ───────── */
+
+.target {
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.tag,
+.info,
+.running {
+  color: var(--muted);
+  background: var(--soft);
+  border-radius: 7px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.tag.target {
+  color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.buy,
+.side.buy {
+  color: var(--gain);
+  background: var(--danger-soft);
+  border-radius: 7px;
+  font-weight: 650;
+}
+
+.sell,
+.side.sell {
+  color: var(--loss);
+  background: #eaf0fb;
+  border-radius: 7px;
+  font-weight: 650;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sell,
+  .side.sell {
+    background: #202e49;
+  }
+}
+
+
+/* ───────── 10. 보유 종목과 대기 주문 ───────── */
+
+.list-item {
+  padding-top: 17px;
+  padding-bottom: 17px;
+  border-color: var(--line);
+}
+
+.item-name {
+  color: var(--text);
+  font-size: .975rem;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: -.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.item-value strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+.code {
+  font-size: .8rem;
+  letter-spacing: .025em;
+  color: var(--subtle);
+}
+
+.item-note,
+.item-meta {
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+
+.item-note {
+  margin-top: 8px;
+}
+
+
+/* ───────── 11. 입력창과 설정 화면 ───────── */
+
+input {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-line);
+  border-radius: 11px;
+  min-height: 48px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+
+.unit-input {
+  color: var(--muted);
+  border-color: var(--control-line);
+  border-radius: 11px;
+}
+
+.unit-input input {
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+input:focus {
+  border-color: var(--focus-ring);
+  box-shadow: none;
+}
+
+.segments {
+  background: var(--soft);
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.segments button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.goal-plan {
+  line-height: 1.75;
+  margin-top: 18px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+
+/* ───────── 12. 주요 액션 버튼 ───────── */
+
+.primary {
+  background: var(--accent-strong);
+  color: var(--primary-text);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  min-height: 50px;
+
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+
+  box-shadow:
+    0 2px 4px rgba(20, 36, 57, .08),
+    0 4px 10px rgba(20, 36, 57, .07);
+}
+
+.secondary {
+  color: var(--text);
+  background: var(--soft);
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
+  min-height: 48px;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+.text-button {
+  color: var(--accent);
+  font-weight: 650;
+  min-height: 44px;
+}
+
+.icon-button {
+  color: var(--muted);
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .primary {
+    color: #161b24;
+    background: #d4b47f;
+    border-color: #d4b47f;
+    box-shadow: none;
+  }
+
+  .secondary {
+    color: var(--text);
+    background: #212936;
+  }
+}
+
+
+/* ───────── 13. 차트와 진행 표시 ───────── */
+
+.chart-labels {
+  color: var(--subtle);
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.chart-line {
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 99px;
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 99px;
+}
+
+.principles li::before {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.principles summary h2::after {
+  color: var(--gold);
+}
+
+
+/* ───────── 14. 하단 내비게이션 ───────── */
+
+.bottom-nav {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 -3px 12px rgba(20, 32, 50, .025);
+}
+
+.bottom-nav button {
+  position: relative;
+  color: var(--muted);
+  font-weight: 550;
+  letter-spacing: -.01em;
+  min-height: 48px;
+}
+
+.bottom-nav button[aria-current=page] {
+  color: var(--nav-active);
+  font-weight: 750;
+}
+
+.bottom-nav button[aria-current=page]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--gold);
+}
+
+.wide .bottom-nav button[aria-current=page]::after {
+  top: 50%;
+  left: 6px;
+  width: 3px;
+  height: 18px;
+  transform: translateY(-50%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bottom-nav {
+    background: #131923;
+    border-top-color: #303a49;
+    box-shadow: none;
+  }
+}
+
+
+/* ───────── 15. 접근성 및 작은 화면 ───────── */
+
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.hero button:focus-visible {
+  outline-color: #ffe1a9;
+}
+
+.danger {
+  background: var(--danger);
+  color: #fff;
+}
+@media (prefers-color-scheme: dark) { .danger { background: #c8323e; } }
+
+.form-error {
+  color: var(--danger);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+@media (max-width: 360px) {
+  .card,
+  .login-card {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+
+  .card.hero {
+    padding: 21px 17px;
+    border-radius: 16px;
+  }
+
+  .hero .equity {
+    font-size: clamp(1.625rem, 8vw, 1.875rem);
+    letter-spacing: -.035em;
+  }
+
+  .hero .hero-split strong {
+    font-size: .925rem;
+  }
+
+  .section-head h2 {
+    font-size: .975rem;
+  }
+
+  .item-name {
+    font-size: .925rem;
+  }
+
+  .paper,
+  .target {
+    padding: 4px 7px;
+  }
+}
+#bench-verdict { margin-top: 14px; }
+#goal-home { margin-top: 10px; }
