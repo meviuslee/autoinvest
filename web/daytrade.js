@@ -277,12 +277,12 @@
       el('h1', '', '단타', el('span', 'paper dt-paper', '가상 장부')),
       badge);
     const meta = el('div', 'dt-sync',
-      el('span', '', data ? `${data.day} · ${timestamp(data.updatedAt)} 갱신` : '장부 연결 중'),
+      el('span', '', !data ? '장부 연결 중' : data.day ? `${data.day} · ${timestamp(data.updatedAt)} 갱신` : '오늘 장부는 장이 열리면 시작해요'),
       button('새로고침', 'dt-refresh', refresh));
     heading.replaceChildren(line, meta);
     if (bookError) heading.append(statusNote(bookError));
     if (data?.error) heading.append(statusNote(String(data.error)));
-    if (data && data.day !== kst().day) {
+    if (data?.day && data.day !== kst().day) {
       heading.append(el('p', 'dt-stale', `${data.day} 장부를 표시하고 있어요.`));
     }
   }
