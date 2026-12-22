@@ -7,13 +7,13 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const sign = (v, unit = '%') => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}${unit}` : '—';
   const tone = (v) => v > 0 ? 'gain' : v < 0 ? 'loss' : '';
-  let open = false;
+  let open = false, score = null;
   async function load() {
     if (document.hidden) return;
     try {
       const r = await fetch('/api/sectors', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!r.ok) return;
-      render((await r.json()).brief);
+      const j = await r.json(); score = j.briefScore; render(j.brief);
     } catch { /* 다음 차례에 */ }
   }
   function link(u) { const a = el('a', '', (() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } })()); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
@@ -28,6 +28,8 @@
     box.hidden = false;
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     note.textContent = `${b.day}${b.day === today ? '' : ' (지난 브리프)'} · 기사 ${b.articles}건 · 숫자는 직접 받은 값, 글은 AI · 정보용`;
+    const sc = score;
+    const scoreLine = el('p', 'fine', sc?.days ? `업종 판단 채점: ${sc.days}일 · 적중 ${sc.hits}/${sc.calls} (${Math.round(sc.hitRate * 100)}%)${sc.avgSpread != null ? ` · 유리−불리 하루 평균 ${(sc.avgSpread * 100).toFixed(2)}%p` : ''} — 50%를 꾸준히 넘어야 의미 있어요.` : '업종 판단 채점: 장 마감 뒤 처음 매겨요.');
     const m = b.market || {};
     const head = el('p', 'mb-head', b.headline);
     const sum = el('p', '', b.summary);
@@ -50,7 +52,7 @@
     const btn = el('button', 'secondary', open ? '접기' : '자세히');
     btn.type = 'button';
     btn.addEventListener('click', () => { open = !open; more.hidden = !open; btn.textContent = open ? '접기' : '자세히'; });
-    body.replaceChildren(head, sum, chips, btn, more);
+    body.replaceChildren(head, sum, chips, scoreLine, btn, more);
   }
   load();
   setInterval(load, 300e3);

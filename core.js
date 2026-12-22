@@ -4715,6 +4715,22 @@ function metrics(rows) {
   const ma200 = n >= 200 ? c.slice(-200).reduce((a, b) => a + b, 0) / 200 : null;
   return { day: rows[n - 1][0], w1: back(5), m1: back(21), m3: back(63), above200: ma200 ? last > ma200 : null, fromHigh: last / Math.max(...c.slice(-250)) - 1 };
 }
+// 모닝 브리프 채점: 그날 '유리'(+1) 업종과 '불리'(-1) 업종의 하루 수익률(시장 대비)을 비교한다.
+// hit = 유리 업종 평균이 시장보다 높았나 / 불리 업종 평균이 시장보다 낮았나. spread = 유리 평균 − 불리 평균.
+function scoreBrief(brief, data, list = KR, bench = KR_BENCH) {
+  const day = brief.day.replace(/-/g, '');
+  const dayRet = (rows) => { const i = rows?.findIndex((x) => x[0] === day); return i > 0 ? rows[i][1] / rows[i - 1][1] - 1 : null; };
+  const b = dayRet(data[bench]);
+  if (b == null) return null;
+  const rel = {};
+  for (const [code, name] of list) { const r = dayRet(data[code]); if (r != null) rel[name] = r - b; }
+  const pick = (v) => Object.entries(brief.koreaBias || {}).filter(([n, x]) => x === v && rel[n] != null).map(([n]) => rel[n]);
+  const up = pick(1), down = pick(-1), avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const calls = up.length + down.length;
+  if (!calls) return { day: brief.day, calls: 0 };
+  const hits = up.filter((x) => x > 0).length + down.filter((x) => x < 0).length;
+  return { day: brief.day, calls, hits, upAvg: avg(up), downAvg: avg(down), spread: up.length && down.length ? avg(up) - avg(down) : null };
+}
 function board(list, data, bench) {
   const b = data[bench] ? metrics(data[bench]) : null;
   const rows = list.filter(([c]) => data[c]?.length > 70).map(([code, name]) => {
@@ -4731,6 +4747,13 @@ function board(list, data, bench) {
   return { bench: b, rows };
 }
 
+function summarizeScores(list) {
+  const s = list.filter((x) => x.calls);
+  if (!s.length) return { days: 0 };
+  const calls = s.reduce((a, x) => a + x.calls, 0), hits = s.reduce((a, x) => a + x.hits, 0);
+  const sp = s.filter((x) => x.spread != null).map((x) => x.spread);
+  return { days: s.length, calls, hits, hitRate: hits / calls, avgSpread: sp.length ? sp.reduce((a, b) => a + b, 0) / sp.length : null, last: s.at(-1) };
+}
 class SectorLab {
   constructor({ state, save, now = Date.now, kr = krDaily, us = usDaily, news = newsFetch, brief = briefFetch, notify = () => {} }) {
     Object.assign(this, { save, now, kr, us, news, brief, notify });
@@ -4790,11 +4813,16 @@ class SectorLab {
     if (fresh.length) this.notify('산업 급락 경고', fresh.map(([g, r]) => `${g} ${r.name} ${(r.m1 * 100).toFixed(1)}%/1개월`).join(', ') + ' — 해당 산업 비중이 큰 보유가 있으면 확인하세요.');
     this.s.crashed = crashed.map(([g, r]) => g + r.code);
     this.s.view = { updatedAt: M.isoKst(this.now()), kr, us, missing: errors };
+    // 오늘 모닝 브리프 채점(장 마감 뒤 한 번). 최근 120일만 둔다.
+    if (this.s.brief?.day && !(this.s.briefScores || []).some((x) => x.day === this.s.brief.day)) {
+      const sc = scoreBrief(this.s.brief, data);
+      if (sc) this.s.briefScores = [...(this.s.briefScores || []), sc].slice(-120);
+    }
   }
-  view() { return { ...(this.s.view || {}), news: this.s.news || null, newsError: this.newsError || null, brief: this.s.brief || null, briefError: this.briefError || null, error: this.error || null }; }
+  view() { return { ...(this.s.view || {}), news: this.s.news || null, newsError: this.newsError || null, brief: this.s.brief || null, briefError: this.briefError || null, briefScore: summarizeScores(this.s.briefScores || []), error: this.error || null }; }
 }
 
-module.exports = { SectorLab, metrics, board, KR, US };
+module.exports = { SectorLab, metrics, board, scoreBrief, summarizeScores, KR, US };
 
 });
 __def("store", function (module, exports, require, __dirname) {
