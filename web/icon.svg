@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="투자마왕" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#dcfbea"/>
+      <stop offset="1" stop-color="#5fcf9f"/>
+    </radialGradient>
+    <radialGradient id="skin" cx="38%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#ff8a80"/>
+      <stop offset=".45" stop-color="#f2443f"/>
+      <stop offset="1" stop-color="#c41f26"/>
+    </radialGradient>
+    <linearGradient id="hornG" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#d1262d"/>
+      <stop offset="1" stop-color="#ff8f86"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8d96a8"/>
+      <stop offset=".5" stop-color="#4b5263"/>
+      <stop offset="1" stop-color="#2c313d"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="38%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#fff0a3"/>
+      <stop offset=".5" stop-color="#ffc933"/>
+      <stop offset="1" stop-color="#e59a0c"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- little sparkles -->
+  <g fill="#fff" opacity=".9">
+    <path d="M96 150 l6 14 l14 6 l-14 6 l-6 14 l-6 -14 l-14 -6 l14 -6 Z"/>
+    <path d="M436 196 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 Z"/>
+  </g>
+  <!-- rising chart -->
+  <g fill="none" stroke="#0b7a58" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".6">
+    <path d="M34 356 L92 316 L140 336 L200 250 M352 150 L436 76"/>
+    <path d="M390 74 L438 74 L438 122"/>
+  </g>
+  <!-- ground shadow -->
+  <ellipse cx="256" cy="448" rx="120" ry="16" fill="#1d7f5c" opacity=".45"/>
+
+  <g stroke="#4a1606" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tail -->
+    <path d="M326 426 C380 456 440 456 462 432" fill="none" stroke-width="9"/>
+    <path d="M462 432 C450 428 446 418 450 404 C462 408 472 402 478 390 C486 408 482 428 462 432 Z" fill="url(#hornG)"/>
+
+    <!-- wings -->
+    <path d="M168 300 C130 280 104 260 92 230 C108 238 116 236 124 228 C128 244 138 248 146 246 C146 262 156 270 170 272 Z" fill="#e0353a"/>
+    <path d="M344 300 C382 280 408 260 420 230 C404 238 396 236 388 228 C384 244 374 248 366 246 C366 262 356 270 342 272 Z" fill="#e0353a"/>
+
+    <!-- feet -->
+    <ellipse cx="214" cy="438" rx="30" ry="16" fill="#d42f33"/>
+    <ellipse cx="298" cy="438" rx="30" ry="16" fill="#d42f33"/>
+
+    <!-- horns -->
+    <path d="M182 138 C170 104 176 74 196 52 C204 86 222 108 236 116 Z" fill="url(#hornG)"/>
+    <path d="M330 138 C342 104 336 74 316 52 C308 86 290 108 276 116 Z" fill="url(#hornG)"/>
+
+    <!-- body (head + body bean) -->
+    <path d="M256 98 C346 98 384 160 380 226 C378 262 362 286 348 298 C370 332 368 400 334 432 L178 432 C144 400 142 332 164 298 C150 286 134 262 132 226 C128 160 166 98 256 98 Z" fill="url(#skin)"/>
+
+    <!-- dumbbell arm (viewer's right) -->
+    <path d="M344 316 C372 330 384 356 378 378" fill="none" stroke-width="30" stroke="#4a1606"/>
+    <path d="M344 316 C372 330 384 356 378 378" fill="none" stroke-width="18" stroke="#e8393b"/>
+    <!-- gold coin -->
+    <circle cx="398" cy="358" r="58" fill="url(#gold)" stroke-width="8"/>
+    <circle cx="398" cy="358" r="42" fill="none" stroke="#c47c06" stroke-width="5"/>
+    <path d="M374 338 L386 380 L398 348 L410 380 L422 338 M368 356 L428 356" fill="none" stroke="#7a4300" stroke-width="8"/>
+    <circle cx="352" cy="386" r="16" fill="#f04a4a"/>
+
+    <!-- flexing arm (viewer's left) -->
+    <path d="M170 312 C132 316 110 300 106 268" fill="none" stroke-width="32" stroke="#4a1606"/>
+    <path d="M170 312 C132 316 110 300 106 268" fill="none" stroke-width="20" stroke="#ea3d3f"/>
+    <!-- tiny bicep bump -->
+    <path d="M128 312 C126 290 150 284 160 300" fill="#f25a55" stroke-width="5"/>
+    <circle cx="104" cy="256" r="16" fill="#f04a4a"/>
+  </g>
+
+  <!-- belly patch -->
+  <ellipse cx="256" cy="372" rx="58" ry="44" fill="#ff9d8f" opacity=".55"/>
+
+  <!-- face -->
+  <g>
+    <ellipse cx="212" cy="208" rx="17" ry="22" fill="#2a0c05"/>
+    <ellipse cx="300" cy="208" rx="17" ry="22" fill="#2a0c05"/>
+    <circle cx="218" cy="200" r="6.5" fill="#fff"/>
+    <circle cx="306" cy="200" r="6.5" fill="#fff"/>
+    <circle cx="207" cy="216" r="3" fill="#fff"/>
+    <circle cx="295" cy="216" r="3" fill="#fff"/>
+    <ellipse cx="180" cy="248" rx="22" ry="12" fill="#ffb3c1" opacity=".9"/>
+    <ellipse cx="332" cy="248" rx="22" ry="12" fill="#ffb3c1" opacity=".9"/>
+    <!-- open smile -->
+    <path d="M230 240 Q256 244 282 240 Q280 276 256 278 Q232 276 230 240 Z" fill="#5a1406" stroke="#4a1606" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M240 266 Q256 252 272 266 Q266 276 256 277 Q246 276 240 266 Z" fill="#ff6f91"/>
+    <path d="M238 242 L244 252 L250 243 Z M274 242 L268 252 L262 243 Z" fill="#fff"/>
+  </g>
+  <!-- head shine -->
+  <ellipse cx="208" cy="138" rx="30" ry="14" fill="#fff" opacity=".35" transform="rotate(-20 208 138)"/>
+</svg>

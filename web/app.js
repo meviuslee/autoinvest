@@ -1,0 +1,864 @@
+'use strict';
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const PHONE = location.host === 'appassets.androidplatform.net';
+  const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
+  const dateTime = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  const clock = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', hourCycle: 'h23'
+  });
+  const finite = Number.isFinite;
+  const list = value => Array.isArray(value) ? value : [];
+  const money = value => finite(value) ? `${number.format(value)}원` : '—';
+  const sign = value => value > 0 ? '+' : value < 0 ? '−' : '';
+  const signedMoney = value => finite(value) ? sign(value) + money(Math.abs(value)) : '—';
+  const percent = (value, signed = false, digits = 2) => {
+    if (!finite(value)) return '—';
+    return `${signed ? sign(value) : value < 0 ? '−' : ''}${(Math.abs(value) * 100).toFixed(digits)}%`;
+  };
+  const compactPercent = value => finite(value)
+    ? `${Number((value * 100).toFixed(6))}%` : '—';
+  const stamp = (value, formatter = dateTime) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    return finite(date.getTime()) ? formatter.format(date) : '—';
+  };
+  const day = value => {
+    if (!value) return '—';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return match ? `${match[1]}.${match[2]}.${match[3]}` : '—';
+  };
+  const text = (id, value) => { $(id).textContent = value ?? '—'; };
+  const show = (id, visible) => { $(id).hidden = !visible; };
+  function node(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+  function tone(element, value) {
+    element.classList.toggle('gain', finite(value) && value > 0);
+    element.classList.toggle('loss', finite(value) && value < 0);
+    return element;
+  }
+  function metric(id, value, formatted) {
+    text(id, formatted);
+    tone($(id), value);
+  }
+  function message(id, value) {
+    text(id, value || '');
+    show(id, Boolean(value));
+  }
+  function empty(content) {
+    return node('p', 'empty', content);
+  }
+  function fact(label, value, colorValue) {
+    const row = node('div');
+    const detail = node('dd', '', value);
+    if (finite(colorValue)) tone(detail, colorValue);
+    row.append(node('dt', '', label), detail);
+    return row;
+  }
+  function pair(left, right, className = 'item-line') {
+    const row = node('div', className);
+    row.append(left, right);
+    return row;
+  }
+
+  const emit = (name, detail) => document.dispatchEvent(new CustomEvent(`autoinvest:${name}`, { detail }));
+
+  let state = null;
+  let screen = 'loading';
+  let tab = 'home';
+  // 펼친 폴드·태블릿처럼 넓은 화면에서는 두 화면(왼쪽 left, 오른쪽 tab)을 함께 보여준다
+  const wide = matchMedia('(min-width: 680px)');
+  const TABS = ['home', 'chart', 'lab', 'daytrade', 'holdings', 'history', 'settings'];
+  const saved = (() => {
+    try { return JSON.parse(localStorage.getItem('autoinvest-panes')) || {}; } catch { return {}; }
+  })();
+  let left = TABS.includes(saved.left) ? saved.left : 'home';
+  let dual = saved.dual !== false;
+  const twoPane = () => wide.matches && dual;
+  const visible = name => tab === name || (twoPane() && left === name);
+  let period = 'all';
+  let historyType = 'trades';
+  let historyLimit = 30;
+  let settingsDirty = false;
+  let dialogAction = null;
+  let pendingLimit = null;
+  let busy = false;
+  let stateRequest = null;
+  let backtestRequest = null;
+  let backtestLoaded = false;
+  let session = 0;
+  let lastSuccess = 0;
+  let connectionError = '';
+  let toastTimer;
+  let pollTimer;
+  let retryUntil = 0;
+  let retryTimer;
+  let uncertain = false;
+
+  class ApiError extends Error {
+    constructor(status, detail, retryAfter = 0) {
+      super(detail);
+      this.status = status;
+      this.retryAfter = retryAfter;
+    }
+  }
+  async function api(path, body, signal) {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, 12000);
+    try {
+      const options = {
+        method: body === undefined ? 'GET' : 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal
+      };
+      if (body !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.headers['X-AutoInvest'] = '1';
+        if (PHONE) options.headers['x-autoinvest-body'] = encodeURIComponent(JSON.stringify(body));
+        else options.body = JSON.stringify(body);
+      }
+      const response = await fetch(`/api/${path}`, options);
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        if (response.ok) throw new ApiError(502, '서버 응답을 읽을 수 없어요.');
+      }
+      if (!response.ok) {
+        const header = response.headers.get('Retry-After');
+        const seconds = header && /^\d+$/.test(header)
+          ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+        throw new ApiError(response.status,
+          typeof data?.error === 'string' ? data.error : '요청을 처리하지 못했어요.',
+          finite(seconds) ? Math.max(0, seconds) : 0);
+      }
+      if (!data || typeof data !== 'object') throw new ApiError(502, '서버 응답을 확인해 주세요.');
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(0, PHONE ? '엔진이 준비 중이에요. 잠시 뒤 다시 시도해 주세요.' : '서버에 연결할 수 없어요. PC가 켜져 있는지, 인터넷이 연결되어 있는지 확인해 주세요.');
+    } finally {
+      clearTimeout(timeout);
+      if (signal) signal.removeEventListener('abort', abort);
+    }
+  }
+  function errorText(error) {
+    if (error.status === 403) return 'PIN이 올바르지 않아요. 다시 입력해 주세요.';
+    if (error.status === 429) return error.retryAfter
+      ? `시도 횟수가 너무 많아요. ${error.retryAfter}초 후 다시 시도해 주세요.`
+      : error.message;
+    return error.message || '요청을 처리하지 못했어요.';
+  }
+  function throttle(error) {
+    if (error.status !== 429 || !error.retryAfter) return;
+    retryUntil = Date.now() + error.retryAfter * 1000;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      retryUntil = 0;
+      updateButtons();
+    }, Math.min(error.retryAfter * 1000 + 100, 2147483647));
+    updateButtons();
+  }
+  function toast(content) {
+    clearTimeout(toastTimer);
+    message('toast', content);
+    toastTimer = setTimeout(() => show('toast', false), 3500);
+  }
+  function setScreen(next) {
+    screen = next;
+    for (const name of ['loading', 'login', 'app']) show(name, name === next);
+    show('nav', next === 'app');
+    show('emergency', next === 'app');
+    updateConnection();
+  }
+  function updateConnection() {
+    let warning = connectionError;
+    if (!navigator.onLine) warning = '오프라인이에요. 인터넷 연결을 확인해 주세요.';
+    if (!warning && screen === 'app' && state) {
+      const updatedAt = Date.parse(state.updatedAt);
+      if (Date.now() - lastSuccess > 30000) {
+        warning = '갱신이 지연되고 있어요. 마지막 조회 결과입니다.';
+      } else if (!finite(updatedAt) || Date.now() - updatedAt > 120000) {
+        warning = `오래된 데이터예요. 마지막 갱신 ${stamp(state.updatedAt)}`;
+      }
+    }
+    if (uncertain && screen === 'app') {
+      warning = '요청 처리 여부를 확인하지 못했어요. 다시 연결해 상태를 확인해 주세요.';
+    }
+    text('connection-message', warning);
+    show('connection', Boolean(warning));
+    show('retry', screen !== 'login');
+  }
+  function updateButtons() {
+    const limited = Date.now() < retryUntil;
+    $('login-form').querySelector('button').disabled = busy || limited;
+    $('confirm-action').disabled = busy || (limited && ['resume', 'settings'].includes(dialogAction));
+    $('liquidate').disabled = busy;
+    $('cancel').disabled = busy;
+    $('dialog-pin').disabled = busy;
+    $('login-pin').disabled = busy;
+    $('toggle-run').disabled = busy || uncertain;
+    $('settings-form').querySelector('button').disabled = busy || uncertain;
+    $('logout').disabled = busy;
+    $('emergency').disabled = busy;
+    $('refresh').disabled = busy || Boolean(stateRequest);
+    $('retry').disabled = busy || Boolean(stateRequest);
+    $('backtest-reload').disabled = Boolean(backtestRequest) || busy;
+    $('refresh').classList.toggle('spinning', Boolean(stateRequest));
+  }
+  function cancelReads() {
+    stateRequest?.abort();
+    backtestRequest?.abort();
+    stateRequest = null;
+    backtestRequest = null;
+  }
+  function closeDialog() {
+    if ($('confirm').open) $('confirm').close();
+    $('dialog-pin').value = '';
+    message('dialog-error', '');
+    dialogAction = null;
+    pendingLimit = null;
+  }
+  function loginScreen(reason = '') {
+    session++;
+    cancelReads();
+    closeDialog();
+    state = null;
+    lastSuccess = 0;
+    uncertain = false;
+    connectionError = '';
+    settingsDirty = false;
+    backtestLoaded = false;
+    historyLimit = 30;
+    $('login-pin').value = '';
+    closePinForm();
+    $('limit-input').value = '';
+    for (const id of ['holding-list', 'order-list', 'history-list', 'backtest-result', 'equity-chart']) {
+      $(id).replaceChildren();
+    }
+    document.body.classList.remove('wide', 'two');
+    emit('panes', null);
+    emit('tab', null);
+    show('toast', false);
+    message('login-error', reason);
+    setScreen('login');
+    updateButtons();
+    window.scrollTo(0, 0);
+  }
+  function acceptState(data) {
+    if (!['running', 'paused', 'halted'].includes(data.status) || !finite(data.equity)) {
+      throw new ApiError(502, '운용 데이터를 읽을 수 없어요.');
+    }
+    state = data;
+    lastSuccess = Date.now();
+    connectionError = '';
+    uncertain = false;
+    if ('login' in data) { show('logout', data.login); show('pin-open', data.login); }
+    const entering = screen !== 'app';
+    if (entering) {
+      tab = 'home';
+      period = 'all';
+      historyType = 'trades';
+      setScreen('app');
+      layout();
+    }
+    render();
+    emit('state', state);
+    updateConnection();
+    updateButtons();
+  }
+  async function refresh() {
+    if (busy || stateRequest || screen === 'login' || document.hidden) return;
+    const controller = new AbortController();
+    stateRequest = controller;
+    const current = session;
+    updateButtons();
+    try {
+      const data = await api('state', undefined, controller.signal);
+      if (current !== session || controller.signal.aborted) return;
+      acceptState(data);
+    } catch (error) {
+      if (current !== session || controller.signal.aborted) return;
+      if (error.status === 401) {
+        loginScreen(screen === 'app' ? '로그인 시간이 만료됐어요. 다시 로그인해 주세요.' : '');
+      } else {
+        connectionError = errorText(error);
+        updateConnection();
+      }
+    } finally {
+      if (stateRequest === controller) stateRequest = null;
+      updateButtons();
+    }
+  }
+  function startPolling() {
+    clearInterval(pollTimer);
+    if (document.hidden) return;
+    pollTimer = setInterval(() => {
+      updateConnection();
+      refresh();
+    }, 10000);
+  }
+  function render() {
+    if (!state) return;
+    const s = state;
+    text('market', s.marketOpen ? '장 운영 중' : '장 마감');
+    $('market').classList.toggle('open', Boolean(s.marketOpen));
+    text('updated', `${stamp(s.updatedAt, clock)} 기준`);
+    const alerts = [];
+    if (s.status === 'halted') alerts.push(`운용 정지 · ${s.statusReason || '정지 사유를 확인해 주세요.'}`);
+    if (s.lastError) alerts.push(`최근 오류 · ${s.lastError}`);
+    message('global-alert', alerts.join('\n'));
+    if (visible('home')) renderHome();
+    if (visible('holdings')) renderHoldings();
+    if (visible('history')) renderHistory();
+    if (visible('settings')) renderSettings();
+  }
+  function renderHome() {
+    const s = state;
+    const labels = { running: '운용 중', paused: '일시정지', halted: '운용 정지' };
+    text('status', labels[s.status]);
+    $('status').className = `status ${s.status}`;
+    text('equity', money(s.equity));
+    const profit = s.equity - s.initialCash;
+    metric('total-profit', profit, signedMoney(profit));
+    metric('total-return', s.totalReturn, `(${percent(s.totalReturn, true)})`);
+    text('invested', money(s.equity - s.cash));
+    text('cash', money(s.cash));
+    text('target', `목표 ${compactPercent(s.weekTarget)}`);
+    const validWeek = finite(s.weekReturn);
+    metric('week-return', s.weekReturn, validWeek ? percent(s.weekReturn, true) : '집계 중');
+    $('week-return').classList.toggle('waiting', !validWeek);
+    const validTarget = finite(s.weekTarget) && s.weekTarget > 0;
+    const ratio = validWeek && validTarget ? s.weekReturn / s.weekTarget : 0;
+    $('week-progress').value = Math.max(0, Math.min(100, ratio * 100));
+    $('week-progress').parentElement.hidden = !validWeek || !validTarget;
+    let description = '주간 수익률을 계산할 데이터가 아직 부족해요.';
+    if (validWeek && validTarget) {
+      description = ratio >= 1
+        ? '이번 주 목표 수익률에 도달했어요.'
+        : `목표까지 ${((s.weekTarget - s.weekReturn) * 100).toFixed(2)}%p 남았어요.`;
+    } else if (validWeek) description = '이번 주 누적 수익률입니다.';
+    text('week-description', description);
+    message('status-reason', s.status !== 'halted' ? s.statusReason : '');
+    text('last-check', stamp(s.lastCheckAt));
+    text('rebalance', s.nextRebalance ? day(s.nextRebalance) : '미정');
+    metric('drawdown', s.drawdown, percent(s.drawdown, true));
+    text('limit-home', compactPercent(s.maxDrawdown));
+    text('toggle-run', s.status === 'running' ? '운용 일시정지' : '자동 운용 재개');
+    text('control-help', s.status === 'running'
+      ? '일시정지하면 보유 종목은 유지하고 새 주문을 멈춰요.'
+      : '운용을 재개하려면 PIN 확인이 필요해요.');
+    renderEquityChart();
+  }
+  function renderEquityChart() {
+    let points = list(state.equityHistory).filter(p => finite(p.equity) && finite(Date.parse(p.date)));
+    points = points.slice().sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+    if (period !== 'all' && points.length) {
+      const end = Date.parse(points[points.length - 1].date);
+      points = points.filter(p => Date.parse(p.date) >= end - Number(period) * 86400000);
+    }
+    for (const button of $('periods').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.period === period));
+    }
+    chart($('equity-chart'), points, false);
+  }
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function svgNode(tag, attrs, content) {
+    const element = document.createElementNS(svgNS, tag);
+    for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, String(value));
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+  function chart(container, source, normalized) {
+    const points = list(source).filter(p => finite(p.equity) && finite(Date.parse(p.date)));
+    container.replaceChildren();
+    if (!points.length) {
+      container.append(empty('아직 표시할 자산 기록이 없어요.'));
+      return;
+    }
+    const first = points[0];
+    const last = points[points.length - 1];
+    const format = value => normalized ? `${value.toFixed(3)}배` : money(value);
+    if (points.length === 1) {
+      const single = node('div', 'single-point');
+      single.append(node('strong', '', format(first.equity)), node('span', '', day(first.date)));
+      container.append(single);
+      return;
+    }
+    let min = Infinity;
+    let max = -Infinity;
+    for (const point of points) {
+      min = Math.min(min, point.equity);
+      max = Math.max(max, point.equity);
+    }
+    const pad = (max - min) * 0.12 || Math.max(Math.abs(max) * 0.01, 0.01);
+    const low = min - pad;
+    const high = max + pad;
+    const x0 = 6, x1 = 314, y0 = 10, y1 = 139;
+    const start = Date.parse(first.date);
+    const duration = Date.parse(last.date) - start;
+    const coordinates = points.map((p, i) => {
+      const ratio = duration > 0 ? (Date.parse(p.date) - start) / duration : i / (points.length - 1);
+      const x = x0 + (x1 - x0) * ratio;
+      const y = y1 - (p.equity - low) / (high - low) * (y1 - y0);
+      return [Number(x.toFixed(2)), Number(y.toFixed(2))];
+    });
+    const svg = svgNode('svg', {
+      viewBox: '0 0 320 150', role: 'img',
+      'aria-label': `${day(first.date)} ${format(first.equity)}에서 ${day(last.date)} ${format(last.equity)}까지의 자산 추이`
+    });
+    const gradientId = normalized ? 'backtest-fill' : 'equity-fill';
+    const defs = svgNode('defs', {});
+    const gradient = svgNode('linearGradient', { id: gradientId, x1: 0, y1: 0, x2: 0, y2: 1 });
+    gradient.append(
+      svgNode('stop', { offset: '0%', 'stop-color': 'currentColor', 'stop-opacity': 0.23 }),
+      svgNode('stop', { offset: '100%', 'stop-color': 'currentColor', 'stop-opacity': 0.01 })
+    );
+    defs.append(gradient);
+    svg.append(defs);
+    for (const y of [10, 53, 96, 139]) {
+      svg.append(svgNode('line', { x1: x0, x2: x1, y1: y, y2: y, class: 'grid-line' }));
+    }
+    const path = coordinates.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+    const [endX, endY] = coordinates[coordinates.length - 1];
+    svg.append(
+      svgNode('path', { d: `${path} L${endX} ${y1} L${x0} ${y1} Z`, fill: `url(#${gradientId})` }),
+      svgNode('path', { d: path, class: 'chart-line' }),
+      svgNode('circle', { cx: endX, cy: endY, r: 4, class: 'chart-dot' })
+    );
+    const range = pair(node('span', '', `최저 ${format(min)}`), node('span', '', `최고 ${format(max)}`), 'chart-labels');
+    const dates = pair(node('span', '', day(first.date)), node('span', '', day(last.date)), 'chart-labels');
+    container.append(range, svg, dates);
+  }
+  function itemName(item) {
+    const wrap = node('div', 'item-name');
+    wrap.append(node('strong', '', item.name || item.code || '종목 정보 없음'), node('span', 'code', item.code || ''));
+    return wrap;
+  }
+  function sideBadge(side) {
+    return node('span', `side ${side === 'buy' ? 'buy' : 'sell'}`, side === 'buy' ? '매수' : '매도');
+  }
+  function renderHoldings() {
+    const holdings = list(state.holdings);
+    const orders = list(state.pendingOrders);
+    text('holding-count', `${holdings.length}종목`);
+    text('order-count', `${orders.length}건`);
+    const holdingNodes = holdings.map(item => {
+      const article = node('article', 'list-item');
+      const value = node('div', 'item-value');
+      value.append(node('strong', '', money(item.value)),
+        tone(node('span', '', `${signedMoney(item.pnl)} (${percent(item.pnlRate, true)})`), item.pnlRate));
+      article.append(pair(itemName(item), value));
+      const details = node('dl', 'facts compact');
+      details.append(
+        fact('보유 수량', `${number.format(item.qty)}주`),
+        fact('평균 매입가 · 현재가', `${money(item.avgPrice)} · ${money(item.price)}`),
+        fact('현재 비중 · 목표 비중', `${percent(item.weight, false, 1)} · ${percent(item.targetWeight, false, 1)}`)
+      );
+      article.append(details);
+      return article;
+    });
+    $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));
+    const orderNodes = orders.map(item => {
+      const article = node('article', 'list-item');
+      const value = node('div', 'item-value');
+      value.append(sideBadge(item.side), node('strong', '', `${number.format(item.qty)}주`));
+      article.append(pair(itemName(item), value));
+      if (item.reason) article.append(node('p', 'item-note', item.reason));
+      return article;
+    });
+    $('order-list').replaceChildren(...(orderNodes.length ? orderNodes : [empty('대기 중인 주문이 없어요.')]));
+  }
+  function renderHistory() {
+    for (const button of $('history-switch').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.history === historyType));
+    }
+    const trades = historyType === 'trades';
+    const entries = list(state[historyType]);
+    const nodes = entries.slice(0, historyLimit).map(item => {
+      const article = node('article', 'list-item');
+      if (trades) {
+        const value = node('div', 'item-value');
+        value.append(sideBadge(item.side), node('strong', '', `${number.format(item.qty)}주 × ${money(item.price)}`));
+        article.append(pair(itemName(item), value));
+        article.append(pair(node('time', '', stamp(item.at)), node('span', '', finite(item.fee) ? `수수료 ${money(item.fee)}` : ''), 'item-meta'));
+        if (item.reason) article.append(node('p', 'item-note', item.reason));
+      } else {
+        const level = ['info', 'warn', 'error'].includes(item.level) ? item.level : 'info';
+        const label = { info: '안내', warn: '주의', error: '오류' }[level];
+        article.append(pair(node('span', `event-badge ${level}`, label), node('time', '', stamp(item.at)), 'item-meta'));
+        article.append(node('p', 'event-message', item.message));
+      }
+      return article;
+    });
+    $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(trades ? '아직 체결된 거래가 없어요.' : '아직 기록된 이벤트가 없어요.')]));
+    show('more-history', entries.length > historyLimit);
+  }
+  function renderSettings() {
+    text('current-limit', `현재 ${compactPercent(state.maxDrawdown)}`);
+    text('initial-cash', money(state.initialCash));
+    text('broker', state.broker || '앱 내부 가상 계좌');
+    if (!settingsDirty && document.activeElement !== $('limit-input')) {
+      $('limit-input').value = String(Number((state.maxDrawdown * 100).toFixed(6)));
+    }
+    if (!backtestLoaded && !backtestRequest && !busy) loadBacktest();
+  }
+  async function loadBacktest() {
+    if (backtestRequest || busy || screen !== 'app' || document.hidden) return;
+    const controller = new AbortController();
+    backtestRequest = controller;
+    const current = session;
+    updateButtons();
+    $('backtest-result').replaceChildren(empty('백테스트 결과를 불러오고 있어요.'));
+    try {
+      const data = await api('backtest', undefined, controller.signal);
+      if (current !== session || controller.signal.aborted) return;
+      renderBacktest(data);
+      backtestLoaded = true;
+    } catch (error) {
+      if (current !== session || controller.signal.aborted) return;
+      if (error.status === 401) {
+        loginScreen('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
+        return;
+      }
+      backtestLoaded = true;
+      $('backtest-result').replaceChildren(empty(error.status === 404
+        ? '아직 생성된 백테스트 결과가 없어요.' : errorText(error)));
+      if (!error.status) {
+        connectionError = errorText(error);
+        updateConnection();
+      }
+    } finally {
+      if (backtestRequest === controller) backtestRequest = null;
+      updateButtons();
+    }
+  }
+  function renderBacktest(data) {
+    const container = $('backtest-result');
+    const chartBox = node('div', 'chart backtest-chart');
+    chart(chartBox, data.curve, true);
+    const facts = node('dl', 'facts');
+    facts.append(
+      fact('연평균 복리 수익률', percent(data.cagr, true), data.cagr),
+      fact('최대 낙폭', percent(data.maxDrawdown, true), data.maxDrawdown),
+      fact('변동성', percent(data.volatility)),
+      fact('주간 평균 수익률', percent(data.avgWeeklyReturn, true), data.avgWeeklyReturn),
+      fact('수익을 낸 주 비율', percent(data.weeksPositive, false, 1)),
+      fact('목표 달성 주 비율', percent(data.weeksAtTarget, false, 1)),
+      fact('최저 주간 수익률', percent(data.worstWeek, true), data.worstWeek)
+    );
+    container.replaceChildren(
+      node('p', 'muted small', `${day(data.from)} ~ ${day(data.to)}`),
+      chartBox, facts
+    );
+    const years = list(data.years);
+    if (years.length) {
+      const details = node('details', 'years');
+      details.append(node('summary', '', '연도별 수익률'));
+      const annual = node('dl', 'facts compact');
+      for (const year of years) annual.append(fact(`${year.year}년`, percent(year.return, true), year.return));
+      details.append(annual);
+      container.append(details);
+    }
+    const notes = list(data.notes);
+    if (notes.length) {
+      const ul = node('ul', 'notes');
+      for (const note of notes) ul.append(node('li', '', note));
+      container.append(ul);
+    }
+    container.append(node('p', 'fine', `결과 생성 ${stamp(data.generatedAt)}`));
+  }
+  function selectTab(next, scroll = true) {
+    if (twoPane() && next === left) left = tab;
+    tab = next;
+    layout();
+    if (scroll) {
+      window.scrollTo(0, 0);
+      $(tab).scrollTop = 0;
+    }
+  }
+  function layout() {
+    const two = twoPane();
+    // 화면을 막 펼쳤을 때 양쪽이 같으면 오른쪽에 다른 화면을 띄운다
+    if (two && left === tab) tab = left === 'chart' ? 'home' : 'chart';
+    document.body.classList.toggle('wide', wide.matches && screen === 'app');
+    document.body.classList.toggle('two', two && screen === 'app');
+    for (const panel of document.querySelectorAll('.panel')) {
+      panel.hidden = !visible(panel.id);
+      panel.classList.toggle('pane-left', two && panel.id === left);
+    }
+    for (const button of $('nav').querySelectorAll('button[data-tab]')) {
+      if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+      button.classList.toggle('on-left', two && button.dataset.tab === left);
+    }
+    show('swap-panes', two);
+    text('pane-mode-label', dual ? '한 화면' : '두 화면');
+    render();
+    emit('panes', screen !== 'app' ? null : TABS.filter(visible));
+    emit('tab', screen !== 'app' ? null : visible('chart') ? 'chart' : tab);
+  }
+  function savePanes() {
+    try { localStorage.setItem('autoinvest-panes', JSON.stringify({ left, dual })); } catch { /* 저장이 막힌 환경 */ }
+  }
+  function openDialog(action, limit = null) {
+    if (busy || !state) return;
+    const options = {
+      emergency: ['긴급정지', '정지만 선택하면 보유 종목을 유지해요. 전량 매도를 선택하면 즉시 운용을 정지하고 다음 체결 기회에 모든 보유 종목을 매도해요.', '정지만'],
+      pause: ['운용을 일시정지할까요?', '보유 종목은 유지하고 새로운 주문을 멈춰요.', '일시정지'],
+      resume: ['운용을 재개할까요?', '자동 주문을 다시 시작해요. 정지 사유와 손실 한도를 확인한 후 PIN을 입력해 주세요.', '운용 재개'],
+      settings: ['손실 한도 변경', `최대 허용 하락률을 ${compactPercent(limit)}로 변경해요. PIN을 입력해 주세요.`, '변경하기'],
+      logout: ['로그아웃할까요?', '이 기기에서 로그아웃해도 PC의 자동 운용 상태는 유지돼요.', '로그아웃']
+    };
+    const [title, description, label] = options[action];
+    dialogAction = action;
+    pendingLimit = limit;
+    const needsPin = action === 'resume' || action === 'settings';
+    text('dialog-title', title);
+    text('dialog-description', description);
+    text('confirm-action', label);
+    show('dialog-symbol', action === 'emergency');
+    show('liquidate', action === 'emergency');
+    show('dialog-pin-wrap', needsPin);
+    $('dialog-pin').required = needsPin;
+    $('dialog-pin').value = '';
+    $('confirm-action').className = action === 'emergency' ? 'secondary full' : 'primary full';
+    message('dialog-error', '');
+    updateButtons();
+    $('confirm').showModal();
+    if (needsPin) $('dialog-pin').focus();
+    else $('cancel').focus();
+  }
+  async function submitAction(liquidate = false) {
+    if (busy || !dialogAction || !state) return;
+    const action = dialogAction;
+    const pin = $('dialog-pin').value;
+    if (['resume', 'settings'].includes(action) && !/^\d{6}$/.test(pin)) {
+      message('dialog-error', '6자리 숫자를 입력해 주세요.');
+      return;
+    }
+    if (action === 'resume' && state.status === 'running' ||
+        action === 'pause' && state.status !== 'running') {
+      closeDialog();
+      toast('운용 상태가 변경됐어요. 다시 확인해 주세요.');
+      return;
+    }
+    const body = action === 'settings' ? { maxDrawdown: pendingLimit, pin }
+      : action === 'logout' ? {}
+      : action === 'resume' ? { action, pin }
+      : action === 'emergency' ? { action, liquidate } : { action };
+    const path = action === 'settings' || action === 'logout' ? action : 'control';
+    busy = true;
+    cancelReads();
+    message('dialog-error', '');
+    updateButtons();
+    try {
+      const data = await api(path, body);
+      if (action === 'logout') {
+        loginScreen();
+        return;
+      }
+      if (action === 'settings') settingsDirty = false;
+      acceptState(data);
+      closeDialog();
+      const feedback = {
+        settings: '손실 한도를 변경했어요.',
+        pause: '자동 운용을 일시정지했어요.',
+        resume: '자동 운용을 재개했어요.',
+        emergency: liquidate ? '긴급정지 및 전량 매도 요청을 접수했어요.' : '운용을 긴급정지했어요.'
+      };
+      toast(feedback[action]);
+    } catch (error) {
+      if (error.status === 401) {
+        loginScreen('다시 로그인해 주세요.');
+      } else if (!error.status || error.status >= 500) {
+        closeDialog();
+        uncertain = true;
+        connectionError = errorText(error);
+        updateConnection();
+      } else {
+        throttle(error);
+        message('dialog-error', errorText(error));
+        $('dialog-pin').value = '';
+      }
+    } finally {
+      busy = false;
+      updateButtons();
+      if ($('confirm').open && !$('dialog-pin-wrap').hidden) $('dialog-pin').focus();
+      if (uncertain) refresh();
+      if (screen === 'app' && visible('settings') && !backtestLoaded) loadBacktest();
+    }
+  }
+
+  $('login-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || Date.now() < retryUntil) return;
+    const pin = $('login-pin').value;
+    if (!/^\d{6}$/.test(pin)) {
+      message('login-error', '6자리 숫자를 입력해 주세요.');
+      return;
+    }
+    busy = true;
+    updateButtons();
+    message('login-error', '');
+    try {
+      await api('login', { pin });
+      $('login-pin').value = '';
+      session++;
+      connectionError = '';
+      setScreen('loading');
+    } catch (error) {
+      throttle(error);
+      $('login-pin').value = '';
+      message('login-error', error.status === 401 ? 'PIN을 확인해 주세요.' : errorText(error));
+    } finally {
+      busy = false;
+      updateButtons();
+      if (screen === 'loading') refresh();
+      else $('login-pin').focus();
+    }
+  });
+  for (const id of ['login-pin', 'dialog-pin']) {
+    $(id).addEventListener('input', event => {
+      event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6);
+    });
+  }
+  $('nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-tab]');
+    if (button) {
+      selectTab(button.dataset.tab);
+      savePanes();
+    }
+  });
+  $('periods').addEventListener('click', event => {
+    const button = event.target.closest('button[data-period]');
+    if (button && state) {
+      period = button.dataset.period;
+      renderEquityChart();
+    }
+  });
+  $('history-switch').addEventListener('click', event => {
+    const button = event.target.closest('button[data-history]');
+    if (button && state) {
+      historyType = button.dataset.history;
+      historyLimit = 30;
+      renderHistory();
+    }
+  });
+  $('more-history').addEventListener('click', () => {
+    historyLimit += 30;
+    renderHistory();
+  });
+  $('limit-input').addEventListener('input', () => { settingsDirty = true; });
+  $('settings-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const value = $('limit-input').valueAsNumber;
+    if (!finite(value) || value < 2 || value > 20) return;
+    openDialog('settings', value / 100);
+  });
+  $('toggle-run').addEventListener('click', () => openDialog(state.status === 'running' ? 'pause' : 'resume'));
+  $('emergency').addEventListener('click', () => openDialog('emergency'));
+  $('logout').addEventListener('click', () => openDialog('logout'));
+  const pinFields = ['pin-now', 'pin-next', 'pin-again'];
+  function closePinForm() {
+    for (const id of pinFields) $(id).value = '';
+    message('pin-error', '');
+    show('pin-form', false);
+    show('pin-open', state?.login !== false);
+  }
+  $('pin-open').addEventListener('click', () => {
+    show('pin-open', false);
+    show('pin-form', true);
+    $('pin-now').focus();
+  });
+  $('pin-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    const [pin, next, again] = pinFields.map(id => $(id).value);
+    if (!/^\d{6}$/.test(pin) || !/^\d{6}$/.test(next)) return message('pin-error', '숫자 6자리를 입력해 주세요.');
+    if (next !== again) return message('pin-error', '새 PIN 두 개가 서로 달라요.');
+    message('pin-error', '');
+    busy = true;
+    cancelReads();   // 바꾸는 동안 옛 로그인으로 조회하다 로그아웃되지 않게
+    updateButtons();
+    $('pin-save').disabled = true;
+    try {
+      await api('pin', { pin, next });
+      closePinForm();
+      toast('PIN을 바꿨어요.');
+    } catch (error) {
+      if (error.status === 401) loginScreen('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
+      else message('pin-error', error.status === 400 ? error.message : errorText(error));
+    } finally {
+      busy = false;
+      $('pin-save').disabled = false;
+      updateButtons();
+      refresh();
+    }
+  });
+  $('confirm-form').addEventListener('submit', event => {
+    event.preventDefault();
+    submitAction(false);
+  });
+  $('liquidate').addEventListener('click', () => submitAction(true));
+  $('cancel').addEventListener('click', closeDialog);
+  $('confirm').addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!busy) closeDialog();
+  });
+  $('refresh').addEventListener('click', refresh);
+  $('retry').addEventListener('click', refresh);
+  $('backtest-reload').addEventListener('click', loadBacktest);
+  document.addEventListener('visibilitychange', () => {
+    startPolling();
+    if (document.hidden) {
+      cancelReads();
+      updateButtons();
+    } else {
+      updateConnection();
+      refresh();
+      if (visible('settings') && !backtestLoaded) loadBacktest();
+    }
+  });
+  window.addEventListener('offline', updateConnection);
+  window.addEventListener('online', () => {
+    updateConnection();
+    refresh();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) refresh();
+  });
+  show('change-server', !PHONE && navigator.userAgent.includes('AutoInvestApp/'));
+  show('phone-settings', PHONE && !!window.AutoInvestApp);
+  $('phone-settings').addEventListener('click', () => window.AutoInvestApp?.openSettings());
+  wide.addEventListener('change', () => { if (screen === 'app') layout(); });
+  $('swap-panes').addEventListener('click', () => {
+    [left, tab] = [tab, left];
+    layout();
+    savePanes();
+  });
+  $('pane-mode').addEventListener('click', () => {
+    dual = !dual;
+    layout();
+    savePanes();
+  });
+  document.addEventListener('autoinvest:unauthorized', () => {
+    if (screen === 'app') loginScreen('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
+  });
+  startPolling();
+  refresh();
+})();

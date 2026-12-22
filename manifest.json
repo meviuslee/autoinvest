@@ -1,0 +1,19 @@
+{
+ "version": 511281,
+ "built": "2026-12-22T01:21:17.164Z",
+ "files": {
+  "core.js": "a6028e752de66653166ea1ce04937b2de4f14a8b5c54320a350d7130d14b7e10",
+  "web/app.js": "b2261a29d34ea0f0099a1ec018ddc7d9fdbe2287c4037a8259279a32943e1524",
+  "web/chart.css": "3ed759244141e1175c897a5eec2634f780fee3c75005827b4370228ab843b930",
+  "web/chart.js": "6171020cb912ca033d29f1822df2fe3bc27ad8c76138f889d79682f556832e92",
+  "web/daytrade.css": "33b5b29c734c44a62ac57d7f540bfb12440bbdaed14d5c65d348b8f79e628d90",
+  "web/daytrade.js": "f2cca53ad13eff2e6ff76adc8f8256aabf7aa9be02cb95c2173736b9abcb7cec",
+  "web/icon-180.png": "3eca3f471ca31a835cd1191d757bc62fa5ea3499d19d330448eda58011b39d4e",
+  "web/icon.svg": "1aca5eade9ce019b2d0a6b4d7c7f78a1b90e338a024a21c5c8e77e864ab95763",
+  "web/index.html": "0b1ea290b61d4809a7be3f489a8fdc7ef1ca0ebc525dd55e6e9081eb938c2b30",
+  "web/lab.css": "a0cbcc237d15183fe4d52c4c54017e89cc378658d9258ba7b46e2080580c9c7d",
+  "web/lab.js": "367c841cd1bc90dc497163de9a5d4928c320008072a2747180adf83badeb34f9",
+  "web/manifest.json": "7daab339d168310d4ce30ed142ce5e55158d2fdcbf1bed9e0feb216b153858ea",
+  "web/style.css": "25dbcffb603f3fe648c2ef606edcfe3a12ffd0b5a3f502bff3bbfb2d10df0a2d"
+ }
+}

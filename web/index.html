@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101419" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="국내 ETF 모의투자 현황과 자동 운용 관리">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="투자마왕">
+  <title>투자마왕</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/chart.css">
+  <link rel="stylesheet" href="/lab.css">
+  <link rel="stylesheet" href="/daytrade.css">
+  <script src="/chart.js" defer></script>
+  <script src="/lab.js" defer></script>
+  <script src="/daytrade.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topinner">
+      <div class="brand">
+        <img src="/icon.svg" width="30" height="30" alt="">
+        <strong>투자마왕</strong>
+        <span class="paper">모의투자</span>
+      </div>
+      <button id="emergency" class="emergency" type="button" hidden>
+        <span class="stop-icon" aria-hidden="true"></span>긴급정지
+      </button>
+    </div>
+    <div id="connection" class="connection" role="status" hidden>
+      <span id="connection-message"></span>
+      <button id="retry" type="button">다시 연결</button>
+    </div>
+  </header>
+
+  <noscript>투자마왕을 사용하려면 자바스크립트를 켜 주세요.</noscript>
+
+  <main id="loading" class="center-screen">
+    <div class="spinner" aria-hidden="true"></div>
+    <p role="status">운용 현황을 불러오고 있어요</p>
+  </main>
+
+  <main id="login" class="center-screen" hidden>
+    <section class="login-card">
+      <img src="/icon.svg" width="60" height="60" alt="">
+      <h1>투자마왕 로그인</h1>
+      <p class="muted">내 모의투자 계좌를 확인하려면<br>6자리 PIN을 입력해 주세요.</p>
+      <form id="login-form">
+        <label for="login-pin">PIN</label>
+        <input id="login-pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" placeholder="••••••" required>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button class="primary full" type="submit">로그인</button>
+      </form>
+      <p class="fine">이 기기에서는 한 번만 로그인하면 돼요.</p>
+    </section>
+  </main>
+
+  <main id="app" class="page" hidden>
+    <div class="sync-row">
+      <div class="sync-info">
+        <span id="market" class="market"></span>
+        <span id="updated"></span>
+      </div>
+      <button type="button" id="refresh" class="icon-button" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+      </button>
+    </div>
+    <div id="global-alert" class="notice warning" role="alert" hidden></div>
+
+    <section id="home" class="panel" aria-label="홈">
+      <article class="card hero">
+        <div class="section-head">
+          <h1>총 평가금액</h1>
+          <span id="status" class="status"></span>
+        </div>
+        <div id="equity" class="equity"></div>
+        <div class="return-row">
+          <span>누적 손익</span>
+          <strong id="total-profit"></strong>
+          <strong id="total-return"></strong>
+        </div>
+        <div class="split hero-split">
+          <div><span>투자금액</span><strong id="invested"></strong></div>
+          <div><span>주문 가능 현금</span><strong id="cash"></strong></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="section-head">
+          <h2>이번 주 수익률</h2>
+          <span id="target" class="target"></span>
+        </div>
+        <div id="week-return" class="week-value"></div>
+        <div class="progress-wrap">
+          <progress id="week-progress" max="100" value="0" aria-label="주간 목표 달성률"></progress>
+        </div>
+        <p id="week-description" class="muted small"></p>
+        <p class="fine">주간 목표는 수익을 보장하지 않아요.</p>
+      </article>
+
+      <article class="card">
+        <div class="section-head chart-head">
+          <h2>자산 추이</h2>
+          <div class="segments" id="periods" aria-label="조회 기간">
+            <button type="button" data-period="30" aria-pressed="false">1개월</button>
+            <button type="button" data-period="90" aria-pressed="false">3개월</button>
+            <button type="button" data-period="all" aria-pressed="true">전체</button>
+          </div>
+        </div>
+        <div id="equity-chart" class="chart"></div>
+      </article>
+
+      <article class="card">
+        <div class="section-head"><h2>자동 운용</h2><span class="tag">국내 ETF</span></div>
+        <p id="status-reason" class="notice" hidden></p>
+        <dl class="facts">
+          <div><dt>최근 운용 확인</dt><dd id="last-check"></dd></div>
+          <div><dt>다음 리밸런싱</dt><dd id="rebalance"></dd></div>
+          <div><dt>고점 대비 하락률</dt><dd id="drawdown"></dd></div>
+          <div><dt>손실 한도</dt><dd id="limit-home"></dd></div>
+        </dl>
+        <button type="button" id="toggle-run" class="secondary full"></button>
+        <p id="control-help" class="fine"></p>
+      </article>
+    </section>
+
+    <section id="chart" class="panel" aria-label="차트" hidden></section>
+
+    <section id="lab" class="panel" aria-label="비교" hidden></section>
+
+    <section id="daytrade" class="panel" aria-label="단타" hidden></section>
+
+    <section id="holdings" class="panel" aria-label="보유" hidden>
+      <h1 class="page-title">보유 자산</h1>
+      <article class="card">
+        <div class="section-head"><h2>보유 종목</h2><span id="holding-count" class="count"></span></div>
+        <div id="holding-list"></div>
+      </article>
+      <article class="card">
+        <div class="section-head"><h2>대기 주문</h2><span id="order-count" class="count"></span></div>
+        <div id="order-list"></div>
+      </article>
+    </section>
+
+    <section id="history" class="panel" aria-label="기록" hidden>
+      <h1 class="page-title">운용 기록</h1>
+      <div class="history-switch segments" id="history-switch">
+        <button type="button" data-history="trades" aria-pressed="true">거래 내역</button>
+        <button type="button" data-history="events" aria-pressed="false">이벤트</button>
+      </div>
+      <article class="card">
+        <div id="history-list"></div>
+        <button id="more-history" type="button" class="secondary full" hidden>더 보기</button>
+      </article>
+    </section>
+
+    <section id="settings" class="panel" aria-label="설정" hidden>
+      <h1 class="page-title">설정</h1>
+      <article class="card">
+        <div class="section-head"><h2>손실 한도</h2><span id="current-limit" class="target"></span></div>
+        <p class="muted small">평가금액이 고점에서 설정한 비율만큼 하락하면 보유 종목을 모두 매도하고 자동 운용을 정지해요.</p>
+        <form id="settings-form">
+          <label for="limit-input">최대 허용 하락률</label>
+          <div class="unit-input">
+            <input id="limit-input" type="number" inputmode="decimal" min="2" max="20" step="any" required>
+            <span>%</span>
+          </div>
+          <p class="fine">2~20% 범위에서 설정할 수 있어요.</p>
+          <button type="submit" class="primary full">손실 한도 변경</button>
+        </form>
+      </article>
+      <article class="card">
+        <div class="section-head">
+          <h2>백테스트</h2>
+          <button id="backtest-reload" type="button" class="text-button">다시 조회</button>
+        </div>
+        <div id="backtest-result" aria-live="polite"></div>
+        <p class="fine">과거 데이터로 계산한 모의 결과이며 미래 수익을 보장하지 않아요.</p>
+      </article>
+      <article class="card">
+        <div class="section-head"><h2>계좌 정보</h2><span class="paper">모의투자</span></div>
+        <dl class="facts">
+          <div><dt>시작 자금</dt><dd id="initial-cash"></dd></div>
+          <div><dt>연결 계좌</dt><dd id="broker"></dd></div>
+          <div><dt>운용 대상</dt><dd>국내 상장 ETF</dd></div>
+        </dl>
+        <p class="muted small">모의투자 전용이며 실제 돈은 쓰이지 않아요.</p>
+        <button id="pin-open" type="button" class="secondary full">PIN 변경</button>
+        <form id="pin-form" hidden>
+          <label for="pin-now">지금 PIN</label>
+          <input id="pin-now" class="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required>
+          <label for="pin-next">새 PIN (숫자 6자리)</label>
+          <input id="pin-next" class="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required>
+          <label for="pin-again">새 PIN 한 번 더</label>
+          <input id="pin-again" class="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" required>
+          <p id="pin-error" class="form-error" role="alert" hidden></p>
+          <button id="pin-save" type="submit" class="primary full">PIN 바꾸기</button>
+          <p class="fine">바꾸면 다른 기기는 새 PIN으로 다시 로그인해야 해요. 지금 PIN을 잊었으면 PC의 C:\투자마왕\PIN-설정을 실행하세요.</p>
+        </form>
+        <button id="phone-settings" type="button" class="primary full" hidden>폰 설정 (모드 · 배터리 · 업데이트)</button>
+        <a id="change-server" class="secondary full" href="autoinvest://server" hidden>서버 주소 변경</a>
+        <button id="logout" type="button" class="secondary full">로그아웃</button>
+      </article>
+    </section>
+    <footer>투자마왕 · 모의투자 전용</footer>
+  </main>
+
+  <nav id="nav" class="bottom-nav" aria-label="주 메뉴" hidden>
+    <div class="nav-inner">
+      <button type="button" data-tab="home" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>홈
+      </button>
+      <button type="button" data-tab="chart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg>차트
+      </button>
+      <button type="button" data-tab="lab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>비교
+      </button>
+      <button type="button" data-tab="daytrade">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v4m0 8v6M3 7h4v8H3zM12 2v3m0 7v6M10 5h4v7h-4zM19 7v4m0 7v4M17 11h4v7h-4z"/></svg>단타
+      </button>
+      <button type="button" data-tab="holdings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3M4 12h16M10 12v2h4v-2"/></svg>보유
+      </button>
+      <button type="button" data-tab="history">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l4 2"/></svg>기록
+      </button>
+      <button type="button" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>설정
+      </button>
+      <button type="button" id="swap-panes" class="wide-only" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>좌우 바꿈
+      </button>
+      <button type="button" id="pane-mode" class="wide-only">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14"/></svg><span id="pane-mode-label">한 화면</span>
+      </button>
+    </div>
+  </nav>
+
+  <dialog id="confirm" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+    <form id="confirm-form">
+      <div id="dialog-symbol" class="dialog-symbol" aria-hidden="true">!</div>
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-description" class="muted"></p>
+      <div id="dialog-pin-wrap" hidden>
+        <label for="dialog-pin">6자리 PIN</label>
+        <input id="dialog-pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" placeholder="••••••">
+      </div>
+      <p id="dialog-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="confirm-action" type="submit" class="primary full"></button>
+        <button id="liquidate" type="button" class="danger full" hidden>정지하고 전량 매도</button>
+        <button id="cancel" type="button" class="ghost full">취소</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
