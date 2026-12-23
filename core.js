@@ -202,7 +202,7 @@ const S = require('./strategy');
 const { mondayOf, isoKst } = require('./market');
 
 // 전날 종가로 주문을 정하고, 그 주 첫 거래일 시가로 체결한다.
-function run(bars, { assets = S.ASSETS, cash = 10000000, from } = {}) {
+function run(bars, { assets = S.ASSETS.filter((a) => a.base > 0), cash = 10000000, from } = {}) {
   const codes = assets.map((a) => a.code);
   const maps = codes.map((c) => new Map(bars[c].map((b) => [b.date, b])));
   const days = bars[codes[0]].map((b) => b.date).filter((d) => maps.every((m) => m.has(d)));
@@ -372,7 +372,8 @@ const M = require('./market');
 const { parseFchart } = require('./market-gate');
 
 const BOOKS = [
-  { id: 'base', name: '지금 주력 (S&P500 환헤지)', w: { '069500': 0.495, '143850': 0.495 } },
+  { id: 'base', name: '이전 주력 반반 (S&P500 환헤지)', w: { '069500': 0.495, '143850': 0.495 } },
+  { id: 'now', name: '지금 주력 (국내20 · S&P500 환노출80)', w: { '069500': 0.198, '360750': 0.792 } },
   { id: 'ndx', name: '나스닥100 (환노출)', w: { '069500': 0.495, '379810': 0.495 } },
   { id: 'spx', name: 'S&P500 (환노출)', w: { '069500': 0.495, '360750': 0.495 } },
   { id: 'top10', name: '미국테크 TOP10', w: { '069500': 0.495, '381170': 0.495 } },
@@ -850,8 +851,8 @@ class Engine {
     const v = (e) => e.nav ?? e.equity;
     const r = (c) => b.bm[c] / a.bm[c] - 1;
     const mix = (r('069500') + r('143850')) / 2, share = this.share ?? 1;
-    // policy: 정책 그대로(주력 몫만 반반, 나머지 현금 0%) — 내 계좌와의 차이 = 실행·단타·현금 운용의 결과
-    return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix, policy: share * mix, share };
+    // 2026-12-23 주력 구성이 반반 → 국내20·미국80으로 바뀌어 "정책 그대로" 줄은 뺐다(반반은 비교 기준으로만)
+    return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix, share };
   }
 
   // 즉시 적용한다. 멈추는 조작은 저장에 실패해도 메모리에서는 유지한다.
@@ -3245,6 +3246,12 @@ class KisEngine extends Engine {
       if (this.s.alloc !== undefined || share !== 1) { this.s.lastWeek = null; this.log('info', `주력 비중을 계좌의 ${Math.round(share * 100)}%로 맞춥니다.`); }
       this.s.alloc = share;
     }
+    // 목표 비중(종목·비율)이 바뀌면 다음 점검에서 바로 맞춘다
+    const mix = JSON.stringify(S.targetWeights());
+    if (this.s.mix !== mix) {
+      if (this.s.mix !== undefined || this.s.synced) { this.s.lastWeek = null; this.log('info', '주력 구성이 바뀌어 바로 비중을 맞춥니다.'); }
+      this.s.mix = mix;
+    }
     this.brokerName = '한국투자증권 모의계좌';
     this.s.reasons ||= {};
     this.s.rounds ||= { date: null, n: 0 };
@@ -4355,7 +4362,7 @@ const { parseDaily } = require('./chart');
 const CAL = '069500', CASH = 1e7;
 const OPEN = 9 * 60, FILL_AT = OPEN + 30;   // 거래가 뜸한 상품도 시가가 생긴 뒤 체결
 const GIVE_UP = 15 * 60 + 40;               // 이때까지 시세가 없으면 거래정지로 본다
-const BASE = { id: 'base', name: '지금 방식', idea: '국장과 미장을 반씩 사서 계속 보유하고 비중이 벌어지면 맞춤', risk: '시장이 내리면 그대로 함께 내림',
+const BASE = { id: 'base', name: '반반 방식(이전 주력)', idea: '국장과 미장을 반씩 사서 계속 보유하고 비중이 벌어지면 맞춤', risk: '시장이 내리면 그대로 함께 내림',
   codes: ['069500', '143850'], lookback: 1, target: () => ({ '069500': 0.495, '143850': 0.495 }) };
 
 async function fetchDaily(code, count) {
@@ -4982,10 +4989,12 @@ module.exports = { writeJson, readJson };
 __def("strategy", function (module, exports, require, __dirname) {
 'use strict';
 // 투자 규칙. 백테스트와 모의투자가 똑같은 함수를 사용한다.
-// 공격형: 국장/미장 반반, 현금 1%
+// 2026-12-23 사용자 결정: 해외 중심 — 국내 20 · 미국 S&P500(환노출, 거래 많은 360750) 80, 현금 1%.
+// 143850(환헤지, 거래량 적음)은 비중 0으로 남겨 보유분을 팔고, 비교 기준 시세용으로 계속 받는다.
 const ASSETS = [
-  { code: '069500', name: 'KODEX 200', base: 0.495, gainTax: false },
-  { code: '143850', name: 'TIGER 미국S&P500선물(H)', base: 0.495, gainTax: true },
+  { code: '069500', name: 'KODEX 200', base: 0.198, gainTax: false },
+  { code: '360750', name: 'TIGER 미국S&P500', base: 0.792, gainTax: true },
+  { code: '143850', name: 'TIGER 미국S&P500선물(H)', base: 0, gainTax: true },
 ];
 const WEEK_TARGET = 0.01;   // 백테스트 통계의 '주 1% 넘은 주' 기준(고정). 사용자의 목표는 state.goal
 const GOAL_DEFAULT = { rate: 0.05, period: 'week' };   // 사용자의 목표(2026-12-23부터 5%). 표시 전용 — 매매 규칙은 바꾸지 않는다
@@ -5033,7 +5042,7 @@ function planOrders(pf, prices, weights, reason, extra = 0, { lots = false } = {
   const out = [...sells, ...buys].filter((o) => o.qty > 0);
   // 소액 적립: 1주 값이 목표 차이보다 커서 아무것도 못 사면, 주력 몫이 남는 만큼 가장 모자란 종목을 1주씩
   // 계좌가 작을 때만(어느 종목이든 목표 금액이 3주 값보다 작음). 큰 계좌는 밴드 규칙 그대로.
-  const small = Object.keys(weights).some((c) => eq * weights[c] < 3 * prices[c]);
+  const small = Object.keys(weights).some((c) => weights[c] > 0 && eq * weights[c] < 3 * prices[c]);   // 비중 0(정리 중) 종목은 빼고
   if (lots && small && !out.length) {
     const room = eq * Object.values(weights).reduce((a, w) => a + w, 0) - Object.keys(weights).reduce((a, c) => a + (pf.holdings[c]?.qty || 0) * prices[c], 0);
     const lack = Object.keys(weights).map((c) => ({ c, d: eq * weights[c] - (pf.holdings[c]?.qty || 0) * prices[c] })).filter((x) => x.d > 0 && room >= unitCost(prices[x.c]) && affordable(pf.cash, prices[x.c]) >= 1).sort((a, b) => b.d - a.d)[0];
