@@ -470,7 +470,7 @@ __def("day-exec", function (module, exports, require, __dirname) {
 'use strict';
 // 단타 가상 장부(c-orb)를 한투 모의계좌에서 그대로 따라 한다: 장부가 들고 있는 종목을 들고, 장부가 비면 판다.
 // 돈: 계좌 총액의 share를 처음 한 번 '단타 몫'으로 떼어 따로 장부(ledger)를 적는다. 주력 엔진은 KisEngine share로 이 몫을 쓰지 않는다.
-// 2026-12-23부터 share 0.10(실험 칸). 몫이 바뀌면 보유가 없을 때 장부를 다시 잡는다.
+// 2026-12-23 share 0.10 → 같은 날 사용자 결정으로 0.15(실험 칸). 몫이 바뀌면 보유가 없을 때 장부를 다시 잡는다.
 // 안전: 하루 매수 주문 수 제한(매도·청산은 별도 한도), 체결·잔고가 맞을 때만 평가, 보내기 직전 정지 재확인, 늦은 신호(5분 지남)는 따라 사지 않음, 단타 몫이 고점 대비 -15%면 전량 매도 후 멈춤,
 //       주력 엔진이 정지·긴급정지면 새로 사지 않음(전량 매도 요청이면 같이 판다).
 const M = require('./market');
@@ -5208,7 +5208,8 @@ const { CoreLab } = require('./core-lab');
 const { SectorLab } = require('./sector-lab');
 const { fetchUniverse } = require('./universe-refresh');
 // 계좌 나누기(사용자 결정 2026-12-23, 철학 "검증 전엔 작게"): 주력 ETF 85% · 단타 실험 10% · 현금 5% (이전 45/45/10)
-const CORE_SHARE = 0.85, DAY_SHARE = 0.10;   // 2026-12-23: 핵심 85 / 실험(단타) 10 / 현금 5 — 검증 안 된 건 작게
+// 2026-12-23 오후 사용자 결정: 현금 5%를 단타 실험에 더 넣는다 → 85/15/0 (실제 현금은 주력 몫의 1%만 남음)
+const CORE_SHARE = 0.85, DAY_SHARE = 0.15;   // 핵심 85 / 실험(단타) 15
 const M = require('./market');
 
 const D = 'data';
