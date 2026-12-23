@@ -4745,6 +4745,60 @@ async function backfill(kis, store, days, { codes = CODES, stop = () => !quietNo
 module.exports = { MinuteStore, fetchDay, backfill, quietNow, CODES };
 
 });
+__def("report", function (module, exports, require, __dirname) {
+'use strict';
+// 장 마감 뒤 하루 매매 리포트. 폰 엔진이 각 모듈의 view()를 모아 한 번 만든다(읽기 전용, 매매에 영향 없음).
+const pct = (x) => (x == null ? '—' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(2)}%`);
+
+function buildReport({ day, at, core, dayExec, daylab, brief, briefScore }) {
+  const notes = [];
+  // 계좌: 오늘 기록 vs 직전 기록(입출금은 nav로 뺀다)
+  const h = core?.equityHistory || [], t = h.at(-1), y = h.at(-2);
+  const v = (e) => e.nav ?? e.equity;
+  const today = t?.date === day && y ? v(t) / v(y) - 1 : null;
+  const k200 = t?.date === day && y?.bm && t.bm ? t.bm['069500'] / y.bm['069500'] - 1 : null;
+  const sp = t?.date === day && y?.bm && t.bm ? t.bm['143850'] / y.bm['143850'] - 1 : null;
+  const account = { equity: core?.equity ?? null, cash: core?.cash ?? null, today, k200, sp, total: core?.totalReturn ?? null, drawdown: core?.drawdown ?? null };
+  if (today == null) notes.push('오늘 계좌 기록이 없어 하루 수익률을 계산하지 못했어요.');
+  else if (k200 != null) notes.push(`계좌 ${pct(today)} vs KODEX 200 ${pct(k200)}${sp != null ? ` · 미국 ${pct(sp)}` : ''}.`);
+  if (account.cash != null && account.equity > 0) {
+    const c = account.cash / account.equity;
+    if (c > 0.2) notes.push(`현금이 ${(c * 100).toFixed(0)}%로 많아요. 주문이 덜 체결됐는지 확인해 보세요.`);
+  }
+
+  const trades = (core?.trades || []).filter((x) => String(x.at).startsWith(day))
+    .map((x) => ({ at: String(x.at).slice(11, 16), name: x.name || x.code, side: x.side, qty: x.qty, price: x.price }));
+  const holdings = (core?.holdings || []).map((x) => ({ name: x.name, weight: x.weight, pnlRate: x.pnlRate }));
+
+  // 단타 모의 주문(c-orb를 실제 모의계좌에서 따라 한 몫)
+  let side = null;
+  if (dayExec && !dayExec.off) {
+    const td = dayExec.today?.day === day ? dayExec.today : null;
+    const fills = (dayExec.fills || []).filter((f) => f.day === day).map((f) => ({ at: String(f.at).slice(11, 16), code: f.code, side: f.side, qty: f.qty, price: f.price })).reverse();
+    side = { ret: td && td.start > 0 ? (td.end - (td.in || 0)) / td.start - 1 : null, fills, held: (dayExec.held || []).length, error: dayExec.error || null, halted: dayExec.halted || null };
+    if (side.error) notes.push(`단타 주문 오류: ${side.error}`);
+    if (side.halted) notes.push('단타 몫이 멈춰 있어요.');
+    if (side.held) notes.push('단타가 장 마감 뒤에도 종목을 들고 있어요. 확인이 필요해요.');
+  }
+
+  // 가상 단타 장부(실제 주문 없음): 오늘 성적 순
+  const books = (daylab?.books || []).map((b) => {
+    const d = b.today?.day === day ? b.today : null;
+    return d ? { id: b.id, name: b.name, ret: d.start > 0 ? d.equity / d.start - 1 : null, trades: (d.trades || []).length } : null;
+  }).filter(Boolean).sort((a, b) => (b.ret ?? -9) - (a.ret ?? -9));
+  const orb = books.find((b) => b.id === 'c-orb');
+  if (side && orb && orb.trades > 0 && !side.fills.length) notes.push('가상 장부(c-orb)는 거래했는데 모의계좌는 체결이 없어요. 따라 사기가 안 됐을 수 있어요.');
+
+  // 모닝 브리프 채점
+  const b = brief?.day === day ? { title: brief.headline || null, score: briefScore?.day === day ? briefScore : null } : null;
+  if (b?.score?.calls) notes.push(`모닝 브리프 업종 예측 ${b.score.hits}/${b.score.calls} 적중.`);
+
+  return { day, at, account, trades, holdings, side, books, brief: b, notes };
+}
+
+module.exports = { buildReport };
+
+});
 __def("sector-lab", function (module, exports, require, __dirname) {
 'use strict';
 // 산업 흐름(매일 갱신, 정보·경고용 — 매매 규칙에는 쓰지 않는다: sector-mom 백테스트 실패, docs/STRATEGY-PIPELINE.md).
@@ -5203,6 +5257,7 @@ const { Lab } = require('./lab');
 const { IntradayLab } = require('./intraday-lab');
 const { MinuteStore } = require('./minutes');
 const { MarketGate } = require('./market-gate');
+const { buildReport } = require('./report');
 const { DayExecutor } = require('./day-exec');
 const { CoreLab } = require('./core-lab');
 const { SectorLab } = require('./sector-lab');
@@ -5214,7 +5269,7 @@ const M = require('./market');
 
 const D = 'data';
 const F = { daytrade: `${D}/daytrade.json`, minutes: `${D}/minutes`, lab: `${D}/lab.json`, intraday: `${D}/intraday.json`,
-  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json`, sectors: `${D}/sector-lab.json` };
+  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json`, sectors: `${D}/sector-lab.json`, reports: `${D}/reports.json` };
 // Kotlin에 알리기(기다리지 않음). PC 시험 host에서도 같은 요청으로 받는다.
 /* global __push */
 const emit = (event, data) => { if (typeof __push === 'function') __push({ type: 'emit', event, data }); };
@@ -5365,9 +5420,23 @@ async function loop() {
 
   const res = await Promise.allSettled(jobs);
   for (const r of res) if (r.status === 'rejected') console.error(r.reason);
+  try { dailyReport(now); } catch (e) { console.error('매매 리포트:', e.message); }
   try { stallCheck(active); } catch (e) { console.error('멈춤 감시:', e.message); }
   try { notifyNew(); } catch (e) { console.error('알림:', e.message); }
   return { at: M.isoKst(now), mode, active };
+}
+
+// 장 마감 뒤(16:00~, 브리프 채점 뒤) 하루 한 번 매매 리포트를 만들어 둔다. 최근 60일만 보관.
+function dailyReport(now) {
+  const day = M.dayKst(now), w = M.weekday(day);
+  if (w < 1 || w > 5 || M.minuteKst(now) < 16 * 60 || engine.s?.marketDate !== day) return;
+  const list = readJson(F.reports) || [];
+  if (list[0]?.day === day) return;
+  const r = buildReport({ day, at: M.isoKst(now), core: engine.view(), dayExec: dayExec?.view(), daylab: daylab?.view(),
+    brief: sectorLab?.s.brief, briefScore: (sectorLab?.s.briefScores || []).at(-1) });
+  writeJson(F.reports, [r, ...list].slice(0, 60));
+  const a = r.account;
+  emit('notify', { title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.side?.fills.length || 0)}건 — 홈에서 확인하세요.` });
 }
 
 // 새 체결·경고를 폰 알림으로. 처음 켤 때는 지난 기록을 알리지 않고 기준점만 잡는다.
@@ -5417,6 +5486,7 @@ async function route(method, path, query, b) {
     if (b.action === 'resume') { try { dayExec.resume(); } catch (e) { throw new HttpError(e.status || 400, e.message); } } else if (b.action === 'pause') dayExec.pause(); else throw new HttpError(400, '잘못된 요청입니다.');
     return dayExec.view();
   }
+  if (key === 'GET /api/reports') return { reports: readJson(F.reports) || [] };
   if (key === 'GET /api/equity') return { points: equityLog.points };
   if (key === 'GET /api/state') return { ...engine.view(), login: false, phone: { mode } };
   if (key === 'GET /api/backtest') { const x = readJson(F.backtest); if (!x) throw new HttpError(404, '백테스트를 준비하고 있습니다.'); return x; }

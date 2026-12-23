@@ -1541,3 +1541,11 @@ button, input, select {
 }
 
 .dt-chip { letter-spacing: -.04em; white-space: nowrap; }
+
+/* 매매 리포트 */
+.rp-nav { display: flex; align-items: center; gap: 2px; }
+.rp-nav .text-button { min-width: 36px; font-size: 1.2rem; }
+.rp-nav .text-button:disabled { opacity: .3; }
+.rp-sub { font-size: .9rem; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rp-notes { margin: 14px 0 0; padding: 12px 14px 12px 30px; background: var(--accent-soft); border-radius: 12px; font-size: .88rem; line-height: 1.6; }
+#rp-body .fine { margin: 4px 0; }

@@ -20,6 +20,7 @@
   <script src="/lab.js" defer></script>
   <script src="/gate.js" defer></script>
   <script src="/day-exec.js" defer></script>
+  <script src="/report.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
@@ -158,6 +159,13 @@
         </dl>
         <button type="button" id="toggle-run" class="secondary full"></button>
         <p id="control-help" class="fine"></p>
+      </article>
+
+      <article class="card" id="rp-card" hidden>
+        <div class="section-head"><h2>매매 리포트</h2>
+          <div class="rp-nav"><button type="button" id="rp-prev" class="text-button" aria-label="이전 날">‹</button><span id="rp-day" class="tag"></span><button type="button" id="rp-next" class="text-button" aria-label="다음 날">›</button></div>
+        </div>
+        <div id="rp-body"></div>
       </article>
 
       <article class="card" id="dx-card" hidden>
