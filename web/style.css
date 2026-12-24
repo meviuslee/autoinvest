@@ -1680,3 +1680,10 @@ h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .i
 .da-vs-table td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .da-vs-table th:first-child, .da-vs-table td:first-child { text-align: left; }
 .da-face { width: 48px; height: 48px; }
+
+/* 12/24e 보유 종목 설명 */
+.pi-toggle { width: 100%; min-height: 44px; margin-top: 10px; border-radius: 12px; background: var(--accent-soft, rgba(82,53,196,.08)); color: var(--accent); border: 0; font-size: .92rem; }
+.pi-box { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.pi-line { margin: 0 0 8px; font-size: .9rem; line-height: 1.55; }
+.pi-line b { display: block; color: var(--muted); font-size: .78rem; font-weight: 600; margin-bottom: 1px; }
+.pi-note { margin: 4px 0 0; color: var(--subtle); font-size: .76rem; }
