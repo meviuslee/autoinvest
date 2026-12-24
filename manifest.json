@@ -1,8 +1,9 @@
 {
- "version": 514093,
- "built": "2026-12-24T00:13:21.437Z",
+ "version": 514102,
+ "built": "2026-12-24T00:22:13.993Z",
  "files": {
-  "core.js": "ac7fa750ad4e7f7b5fe6e810fe0362dc6373f29da6965051b31c00b50407064c",
+  "core.js": "b0deaf7e4ffcf55d58c9fa992ec3de67cdb7c59777cb82dc307f0eadf11ba9fa",
+  "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
   "web/app.js": "3621739aa43ba8e7b3a828f0b1300f7542ec73af50131e23286c61a8062b59d8",
   "web/brief.js": "03a4ff5fc4ef88775b438c9e1293c617dd986226f60417643f623728c6292c21",
   "web/chart.css": "3ed759244141e1175c897a5eec2634f780fee3c75005827b4370228ab843b930",
@@ -15,12 +16,12 @@
   "web/goal.js": "6156d3b3c875d62b66852ad0f4f1a98ffb9a9743d5c7a6d287e6364d2a144eeb",
   "web/icon-180.png": "3eca3f471ca31a835cd1191d757bc62fa5ea3499d19d330448eda58011b39d4e",
   "web/icon.svg": "1aca5eade9ce019b2d0a6b4d7c7f78a1b90e338a024a21c5c8e77e864ab95763",
-  "web/index.html": "ef236242e2fc79e5262736a523dedd625a9129f79fbd05393380483ed9a429c8",
+  "web/index.html": "22d09d0d92a9ae992817d5f8e65b31000bd20f17e0cbadf58ee61c9dc7c01388",
   "web/lab.css": "a0cbcc237d15183fe4d52c4c54017e89cc378658d9258ba7b46e2080580c9c7d",
   "web/lab.js": "367c841cd1bc90dc497163de9a5d4928c320008072a2747180adf83badeb34f9",
   "web/manifest.json": "7daab339d168310d4ce30ed142ce5e55158d2fdcbf1bed9e0feb216b153858ea",
   "web/report.js": "d012045aa96151a84d89a408e9e1779dbe92f797eb50df563521fe2816fa60ee",
   "web/sectors.js": "ca24b064a1f12ced95c3ddf5fa58a6e79991b351003f2ce5fa29ea965e62a132",
-  "web/style.css": "cd859e42f0649a5ea8317e632d99eeebb136508ade4eac36be075b8c4e8c2bec"
+  "web/style.css": "671b0c857ab2959ea4e5e4d9bc8213c390ea45a08b680e08fd22445eb12f1493"
  }
 }

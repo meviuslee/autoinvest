@@ -21,6 +21,7 @@
   <script src="/gate.js" defer></script>
   <script src="/day-exec.js" defer></script>
   <script src="/report.js" defer></script>
+  <script src="/alerts.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
@@ -260,6 +261,12 @@
           <div id="goal-plan" class="goal-plan" aria-live="polite"></div>
           <button type="submit" class="primary full">목표 저장</button>
         </form>
+      </article>
+      <article class="card" id="al-card" hidden>
+        <div class="section-head"><h2>알림</h2></div>
+        <p class="muted small">끈 종류는 폰 알림만 안 울리고, 기록·리포트에는 그대로 남아요. 오류·멈춤·점검 알림은 끌 수 없어요.</p>
+        <div id="al-list" class="al-list"></div>
+        <p id="al-error" class="form-error" role="alert" hidden>알림 설정을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.</p>
       </article>
       <article class="card">
         <div class="section-head"><h2>손실 한도</h2><span id="current-limit" class="target"></span></div>

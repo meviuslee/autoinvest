@@ -5280,10 +5280,15 @@ const M = require('./market');
 
 const D = 'data';
 const F = { daytrade: `${D}/daytrade.json`, minutes: `${D}/minutes`, lab: `${D}/lab.json`, intraday: `${D}/intraday.json`,
-  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json`, sectors: `${D}/sector-lab.json`, reports: `${D}/reports.json` };
+  kisState: `${D}/state-kis.json`, state: `${D}/state.json`, backtest: `${D}/backtest.json`, phone: `${D}/phone.json`, gate: `${D}/market-gate.json`, dayExec: `${D}/day-exec.json`, coreLab: `${D}/core-lab.json`, universe: `${D}/universe.json`, sectors: `${D}/sector-lab.json`, reports: `${D}/reports.json`, alerts: `${D}/alerts.json` };
 // Kotlin에 알리기(기다리지 않음). PC 시험 host에서도 같은 요청으로 받는다.
 /* global __push */
 const emit = (event, data) => { if (typeof __push === 'function') __push({ type: 'emit', event, data }); };
+// 알림 종류별 켜고 끄기(설정 탭). 오류·멈춤·점검 같은 안전 알림은 종류가 없어서 끌 수 없다.
+const ALERTS = [['core', '주력 매매 체결'], ['day', '단타 매수·매도 체결'], ['dayInfo', '단타 몫 조정·시작'], ['news', '모닝 브리프·뉴스·산업 급락'], ['report', '매일 매매 리포트'], ['gate', '시장 게이트 바뀜']];
+const alertKind = (t) => /^단타 (매수|매도) 체결/.test(t) ? 'day' : /^단타 (몫|모의 주문 시작)/.test(t) ? 'dayInfo' : /^(매수|매도) 체결/.test(t) ? 'core'
+  : /^(모닝 브리프|뉴스·정책 분석|산업 급락)/.test(t) ? 'news' : /매매 리포트/.test(t) ? 'report' : /^시장 게이트/.test(t) ? 'gate' : null;
+function notify(d) { const k = alertKind(d.title); if (k && (readJson(F.alerts) || {})[k] === false) return; emit('notify', d); }
 
 let sectorLab, coreLab, dayExec, gate, engine, lab, daylab, equityLog, mode = 'trade', nextEngineAt = 0, nextBacktestAt = 0, started = false, bootstrapped = false;
 
@@ -5327,11 +5332,11 @@ function init(opts = {}) {
   dayExec = null;
   if (daylab && mode === 'trade' && engine instanceof KisEngine) {
     dayExec = new DayExecutor({ broker: engine.broker, lab: daylab, engine, share: DAY_SHARE, state: readJson(F.dayExec), save: (s) => writeJson(F.dayExec, s),
-      notify: (title, text) => emit('notify', { title, text }) });
+      notify: (title, text) => notify({ title, text }) });
     engine.sideCodes = () => dayExec?.codes || [];
     engine.sideBusy = () => (dayExec?.s?.intents?.length || 0) > 0;
   }
-  try { sectorLab ||= new SectorLab({ state: readJson(F.sectors), save: (s) => writeJson(F.sectors, s), notify: (title, text) => emit('notify', { title, text }) }); } catch (e) { console.error('산업 흐름:', e.message); }
+  try { sectorLab ||= new SectorLab({ state: readJson(F.sectors), save: (s) => writeJson(F.sectors, s), notify: (title, text) => notify({ title, text }) }); } catch (e) { console.error('산업 흐름:', e.message); }
   try { coreLab ||= new CoreLab({ state: readJson(F.coreLab), save: (s) => writeJson(F.coreLab, s) }); } catch (e) { console.error('주력 후보:', e.message); }
   try { gate ||= new MarketGate({ universe: readJson(F.universe)?.stocks || require('./universe.json').stocks, state: readJson(F.gate), save: (s) => writeJson(F.gate, s) }); } catch (e) { console.error('시장 게이트:', e.message); }
   if (!started) engine.log('info', `폰 엔진 시작 (${mode === 'trade' ? '실제 모의 주문' : '관찰 모드: 주문하지 않음'})`);
@@ -5390,7 +5395,7 @@ function stallCheck(active) {
   const late = Date.now() - last > 5 * 60e3;
   if (late && staleWarned !== M.dayKst()) {
     staleWarned = M.dayKst();
-    emit('notify', { title: '투자마왕: 증권사 점검 멈춤', text: `${last ? Math.round((Date.now() - last) / 60e3) + '분째' : '오늘'} 한투 점검이 없어요. ${s?.lastError || '인터넷 연결을 확인해 주세요.'}` });
+    notify({ title: '투자마왕: 증권사 점검 멈춤', text: `${last ? Math.round((Date.now() - last) / 60e3) + '분째' : '오늘'} 한투 점검이 없어요. ${s?.lastError || '인터넷 연결을 확인해 주세요.'}` });
   }
   if (!late && staleWarned === M.dayKst()) staleWarned = M.dayKst() + '-ok';
 }
@@ -5447,7 +5452,7 @@ function dailyReport(now) {
     brief: sectorLab?.s.brief, briefScore: (sectorLab?.s.briefScores || []).at(-1) });
   writeJson(F.reports, [r, ...list].slice(0, 60));
   const a = r.account;
-  emit('notify', { title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.side?.fills.length || 0)}건 — 홈에서 확인하세요.` });
+  notify({ title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.side?.fills.length || 0)}건 — 홈에서 확인하세요.` });
 }
 
 // 새 체결·경고를 폰 알림으로. 처음 켤 때는 지난 기록을 알리지 않고 기준점만 잡는다.
@@ -5458,8 +5463,8 @@ function notifyNew() {
   if (seen.trade === undefined) { writeJson(F.phone, { ...seen, trade: lastTrade, event: lastEvent }); return; }
   const newTrades = trades.filter((t) => t.at > seen.trade).slice(0, 5);
   const newEvents = events.filter((e) => e.at > seen.event && (e.level === 'error' || e.level === 'warn')).slice(0, 3);
-  for (const t of newTrades.reverse()) emit('notify', { title: `${t.side === 'buy' ? '매수' : '매도'} 체결`, text: `${t.name || t.code} ${t.qty}주 · ${Math.round(t.price).toLocaleString('ko-KR')}원` });
-  for (const e of newEvents.reverse()) emit('notify', { title: e.level === 'error' ? '투자마왕 오류' : '투자마왕 알림', text: e.message });
+  for (const t of newTrades.reverse()) notify({ title: `${t.side === 'buy' ? '매수' : '매도'} 체결`, text: `${t.name || t.code} ${t.qty}주 · ${Math.round(t.price).toLocaleString('ko-KR')}원` });
+  for (const e of newEvents.reverse()) notify({ title: e.level === 'error' ? '투자마왕 오류' : '투자마왕 알림', text: e.message });
   if (lastTrade !== seen.trade || lastEvent !== seen.event) writeJson(F.phone, { ...seen, trade: lastTrade, event: lastEvent });
 }
 
@@ -5467,7 +5472,7 @@ function notifyNew() {
 function gateNotice(before) {
   const now = gate.s.history.at(-1);
   if (!now || !before || now.day === before.day || now.block === before.block) return;
-  emit('notify', { title: now.block ? '시장 게이트: 차단' : '시장 게이트: 해제', text: `${now.day.slice(4, 6)}/${now.day.slice(6)} 마감 기준 · 시장 폭 ${now.breadth} · 분배일 ${now.dist}일 (가상 장부만 반영)` });
+  notify({ title: now.block ? '시장 게이트: 차단' : '시장 게이트: 해제', text: `${now.day.slice(4, 6)}/${now.day.slice(6)} 마감 기준 · 시장 폭 ${now.breadth} · 분배일 ${now.dist}일 (가상 장부만 반영)` });
 }
 
 async function api(method, path, query = {}, body = {}) {
@@ -5497,6 +5502,14 @@ async function route(method, path, query, b) {
     if (b.action === 'resume') { try { dayExec.resume(); } catch (e) { throw new HttpError(e.status || 400, e.message); } } else if (b.action === 'pause') dayExec.pause(); else throw new HttpError(400, '잘못된 요청입니다.');
     return dayExec.view();
   }
+  if (key === 'GET /api/alerts' || key === 'POST /api/alerts') {   // 표시용 설정이라 관찰 모드에서도 바꿀 수 있다
+    const cfg = readJson(F.alerts) || {};
+    if (method === 'POST') {
+      if (!ALERTS.some(([id]) => id === b.id) || typeof b.on !== 'boolean') throw new HttpError(400, '잘못된 요청입니다.');
+      cfg[b.id] = b.on; writeJson(F.alerts, cfg);
+    }
+    return { kinds: ALERTS.map(([id, name]) => ({ id, name, on: cfg[id] !== false })) };
+  }
   if (key === 'GET /api/reports') return { reports: readJson(F.reports) || [] };
   if (key === 'GET /api/equity') return { points: equityLog.points };
   if (key === 'GET /api/state') return { ...engine.view(), login: false, phone: { mode } };
@@ -5524,7 +5537,7 @@ async function route(method, path, query, b) {
   throw new HttpError(404, '없는 주소입니다.');
 }
 
-module.exports = { init, loop, api, emit };
+module.exports = { init, loop, api, emit, alertKind };
 
 });
 globalThis.__begin = __begin; globalThis.__step = __step; globalThis.__load = __load;
