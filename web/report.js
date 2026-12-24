@@ -59,6 +59,7 @@
         const e = el('p', 'fine tappable'); e.dataset.code = p.code; e.dataset.name = p.name;
         e.append(`${p.name} · ${p.state}${p.t ? ` (${p.t.slice(0, 2)}:${p.t.slice(2)}${p.exitT ? `→${p.exitT.slice(0, 2)}:${p.exitT.slice(2)}` : ''})` : ''} `, el('strong', tone(p.r), p.r == null ? '' : pct(p.r)));
         body.push(e);
+        if (p.alt) body.push(el('p', 'fine muted', `  └ 가상: 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 진입 ${p.alt.rbT ? `${p.alt.rbT.slice(0, 2)}:${p.alt.rbT.slice(2)} ${pct(p.alt.rb)}` : '신호 없음'}`));
       }
       if (!t.picks.length) body.push(el('p', 'fine', t.note || '오늘 고른 종목이 없어요.'));
     }

@@ -11,7 +11,7 @@
   const hm = (t) => t ? `${t.slice(0, 2)}:${t.slice(2)}` : '';
   const facts = (rows) => rows.map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; });
 
-  function stock(code, p, names, held, late, from) {
+  function stock(code, p, names, held, late, from, alt) {
     const li = el('li', 'tappable'); li.dataset.code = code; li.dataset.name = names[code] || '';
     li.tabIndex = 0; li.setAttribute('role', 'button');
     const st = !p ? [late ? '안 삼 · 오르지 않음' : '대기', 'muted'] : !p.exit ? [`보유 · ${hm(p.t)} 매수`, 'gain'] : [`${p.why} · ${hm(p.exitT)}`, tone(p.r)];
@@ -20,6 +20,10 @@
     const mid = el('span', 'fx-state ' + st[1], st[0]);
     const r = p ? (p.exit ? p.r : (p.last ?? p.entry) / p.entry - 1) : null;
     li.append(left, mid, el('span', 'fx-r ' + tone(r), p ? pct(r) : (held ? '' : '—')));
+    if (!p && alt?.plain) {   // 못 산 종목: 가상으로 샀다면(주문 없음)
+      const vr = (v) => (v ? (v.exit ? v.r : (v.last ?? v.entry) / v.entry - 1) : null);
+      li.append(el('small', 'muted fx-alt', `가상: 그냥 샀다면 ${pct(vr(alt.plain))} · 반등 진입 ${alt.rb ? pct(vr(alt.rb)) : '신호 없음'}`));
+    }
     return li;
   }
 
@@ -36,7 +40,7 @@
       ['오늘 고른 근거', b.sector || '09:10에 정해요']]));
     const k = new Date(Date.now() + 9 * 3600e3), late = b.day < k.toISOString().slice(0, 10) || k.getUTCHours() * 60 + k.getUTCMinutes() > 9 * 60 + 30;   // 09:30이 지나면 못 산 종목
     const list = el('ul', 'da-list fx-list');
-    for (const code of b.codes || []) list.append(stock(code, b.pos?.[code], b.names || {}, false, late, b.from?.[code]));
+    for (const code of b.codes || []) list.append(stock(code, b.pos?.[code], b.names || {}, false, late, b.from?.[code], b.alt?.[code]));
     $('fx-today').replaceChildren(b.codes?.length ? list : el('p', 'muted small', '09:10에 오늘 5종목(브리프 추천 + 장 초반 강세)이 여기 나와요.'));
     const past = (b.days || []).slice(-10).reverse();
     const tb = el('table', 'da-vs-table'), head = el('tr');

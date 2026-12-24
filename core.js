@@ -967,12 +967,16 @@ __def("focus", function (module, exports, require, __dirname) {
 //     시가총액 1조 이상 · 거래대금 30억 이상 · 상승률 +1~+10%(상한가 추격 금지)를 상승률 높은 순으로.
 //  2) 09:10~09:30: 1분봉으로 '상승 구간'(현재가 > 시가 그리고 > 09:00부터 VWAP)인 종목만 산다. 하루 한 번, 공매도는 없음.
 //  3) 매수 기준가 대비 +3% 익절, −2% 손절, 11:00(개장 2시간)에 남은 것 모두 청산. 판 종목은 그날 다시 사지 않는다.
+//  4) 가상 기록(주문 없음, 2026-12-25 사용자 요청 '상승 구간이 아니어도 노려볼 만한지'): 09:30까지 못 산 종목을
+//     ① 09:31에 그냥 샀다면(plain) ② 10:30까지 반등(VWAP 위·저점 3봉 상승·당일 저점+1%)에 샀다면(rb), 같은 청산으로 기록.
+//     12/16~24 대형주 60종목 시험에선 ②가 평균 −0.46%(1차 −0.15%)라 실제 주문에는 넣지 않았다. 브리프 종목으로 데이터를 더 모은다.
 // 이 장부는 신호만 낸다. 실제 모의 주문은 DayExecutor(share 0.5, slots 5)가 wants()를 따라 낸다.
 const M = require('./market');
 
 const TP = 0.03, SL = -0.02;
 const FROM = 9 * 60 + 10, TO = 9 * 60 + 30, EXIT = 11 * 60;
 const REFRESH_MS = 15e3;
+const ALT_TO = 10 * 60 + 30;
 const MIN_CAP = 10000;         // 억원(= 1조). universe[3]·순위 API marketValue 단위
 const MIN_VALUE = 3000;        // 백만원(= 30억). 순위 API accumulatedTradingValue 단위
 const MOVE_LO = 0.01, MOVE_HI = 0.10;
@@ -986,6 +990,14 @@ function choose(brief, movers, universe) {
     .sort((a, b) => b.r - a.r);
   for (const x of rest) { if (out.length >= 5 || out.includes(x.code)) continue; out.push(x.code); from[x.code] = `장 초반 +${(x.r * 100).toFixed(1)}%`; }
   return { codes: out, from };
+}
+// 반등: VWAP 위 + 최근 3봉 저점 상승 + 당일 저점보다 1% 위(가상 기록용)
+function rebound(bars) {
+  if (bars.length < 10) return false;
+  let pv = 0, v = 0;
+  for (const b of bars) { pv += b.c * b.v; v += b.v; }
+  const last = bars.at(-1), l3 = bars.slice(-3), low = Math.min(...bars.map((b) => b.l));
+  return last.c > pv / v && l3[0].l < l3[1].l && l3[1].l < l3[2].l && last.c >= low * 1.01;
 }
 // 상승 구간: 현재가가 시가와 VWAP 둘 다 위
 function rising(bars) {
@@ -1013,8 +1025,8 @@ class FocusBook {
   async tick() {
     const now = this.now(), day = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(day), s = this.s;
     if (s.day !== day) {
-      if (s.day && s.sector) s.days = [...s.days, { day: s.day, sector: s.sector, from: s.from, codes: s.codes, trades: Object.entries(s.pos).map(([code, p]) => ({ code, ...p })) }].slice(-120);
-      Object.assign(s, { day, sector: null, codes: [], from: {}, pos: {}, note: null });
+      if (s.day && s.sector) s.days = [...s.days, { day: s.day, sector: s.sector, from: s.from, codes: s.codes, alt: s.alt, trades: Object.entries(s.pos).map(([code, p]) => ({ code, ...p })) }].slice(-120);
+      Object.assign(s, { day, sector: null, codes: [], from: {}, pos: {}, alt: {}, note: null });
       this.save(s);
     }
     if (w < 1 || w > 5 || m < 9 * 60 || now < this.nextAt) return;
@@ -1029,6 +1041,7 @@ class FocusBook {
         try { const b = await this.bars(code); if (b.length) p.last = b.at(-1).c; } catch { /* 마지막 가격으로 */ }
         Object.assign(p, { exit: p.last ?? p.entry, exitT: t, why: '시간', r: (p.last ?? p.entry) / p.entry - 1 }); changed = true;
       }
+      for (const a of Object.values(s.alt || {})) for (const v of [a.plain, a.rb]) if (v && !v.exit) { Object.assign(v, { exit: v.last ?? v.entry, exitT: t, why: '시간', r: (v.last ?? v.entry) / v.entry - 1 }); changed = true; }
       if (changed) this.save(s);
       return;
     }
@@ -1064,7 +1077,25 @@ class FocusBook {
       const why = r >= TP ? '익절' : r <= SL ? '손절' : null;
       if (why) Object.assign(p, { exit: c, exitT: t, why, r });
     }
+    if (m > TO) await this.#alt(s, m, t);
     this.save(s);
+  }
+  // 가상 기록: 09:30까지 못 산 종목을 그냥 샀다면(plain) / 반등에 샀다면(rb). 주문과 무관.
+  async #alt(s, m, t) {
+    for (const code of s.codes) {
+      if (s.pos[code]) continue;
+      const a = ((s.alt ||= {})[code] ||= {});
+      const open = [a.plain, a.rb].some((v) => v && !v.exit);
+      if (!open && a.plain && (a.rb || m > ALT_TO)) continue;
+      let bars;
+      try { bars = await this.bars(code); } catch { continue; }
+      if (!bars.length) continue;
+      const bt = bars.at(-1).t, c = bars.at(-1).c;
+      if (M.minuteKst(this.now()) - (+bt.slice(0, 2) * 60 + +bt.slice(2, 4)) > 3) continue;
+      for (const v of [a.plain, a.rb]) if (v && !v.exit) { const r = c / v.entry - 1, why = r >= TP ? '익절' : r <= SL ? '손절' : null; if (why) Object.assign(v, { exit: c, exitT: t, why, r }); else v.last = c; }
+      a.plain ||= { t, entry: c };
+      if (!a.rb && m <= ALT_TO && rebound(bars)) a.rb = { t, entry: c };
+    }
   }
   // DayExecutor가 따라 들 종목: 산 뒤 아직 안 판 것
   wants(day) {
@@ -1082,7 +1113,7 @@ function parseMovers(json) {
     .filter((x) => /^\d{6}$/.test(x.code) && Number.isFinite(x.r));
 }
 
-module.exports = { FocusBook, choose, rising, parseMovers, TP, SL, MIN_CAP };
+module.exports = { FocusBook, choose, rising, rebound, parseMovers, TP, SL, MIN_CAP };
 
 });
 __def("indicators", function (module, exports, require, __dirname) {
@@ -5003,7 +5034,9 @@ function buildReport({ day, at, core, dayExec, daylab, focus, brief, briefScore 
     const td = fx && !fx.off && fx.today?.day === day ? fx.today : null;
     const picks = (fb.codes || []).map((code) => {
       const p = fb.pos?.[code];
-      return { code, name: fb.names?.[code] || code, from: fb.from?.[code] || null, state: !p ? '안 삼' : p.why || '보유', t: p?.t || null, exitT: p?.exitT || null, r: p ? (p.exit ? p.r : (p.last ?? p.entry) / p.entry - 1) : null };
+      const a = fb.alt?.[code], vr = (v) => (v ? (v.exit ? v.r : (v.last ?? v.entry) / v.entry - 1) : null);
+      return { code, name: fb.names?.[code] || code, from: fb.from?.[code] || null, state: !p ? '안 삼' : p.why || '보유', t: p?.t || null, exitT: p?.exitT || null, r: p ? (p.exit ? p.r : (p.last ?? p.entry) / p.entry - 1) : null,
+        alt: a ? { plain: vr(a.plain), rb: vr(a.rb), rbT: a.rb?.t || null } : null };
     });
     const fills = (fx?.fills || []).filter((f) => f.day === day).map((f) => ({ at: String(f.at).slice(11, 16), code: f.code, name: fb.names?.[f.code] || f.code, side: f.side, qty: f.qty, price: f.price })).reverse();
     top5 = { basis: fb.sector || null, note: fb.note || null, ret: td && td.start > 0 ? (td.end - (td.in || 0)) / td.start - 1 : null, picks, fills, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
