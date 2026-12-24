@@ -1,8 +1,8 @@
 {
- "version": 514978,
- "built": "2026-12-24T14:58:09.152Z",
+ "version": 515001,
+ "built": "2026-12-24T15:21:11.476Z",
  "files": {
-  "core.js": "9385786461d6413655c8aa0b0f3cfa1afc950aa77a9af8a7e35034aa5923302a",
+  "core.js": "f7546304c1ad6c59bac2539f1251bea7c8b1261e221d693ce1bb918fb28e2aef",
   "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
   "web/app.js": "a776bab8460f48c708b775364032ec4e0b53b104e7aed94b724c649a29cc99bc",
   "web/brief.js": "03a4ff5fc4ef88775b438c9e1293c617dd986226f60417643f623728c6292c21",

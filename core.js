@@ -667,9 +667,10 @@ class DayExecutor {
         }
         const price = await this.broker.price(want.code), px = buyPx(price, this.st);
         const slot = value / this.slots;
-        const qty = Math.floor(Math.min(left / (buys.length - k), slot) * 0.995 / (px * (1 + FEE)));   // 남은 돈을 남은 종목 수로, 한 칸까지만
+        let qty = Math.floor(Math.min(left / (buys.length - k), slot) * 0.995 / (px * (1 + FEE)));   // 남은 돈을 남은 종목 수로, 한 칸까지만
+        if (qty === 0 && this.slots > 1 && px * (1 + FEE) > slot * 0.995 && px * (1 + FEE) <= left * 0.995) qty = 1;   // 1주가 한 칸보다 비싸도(예: SK하이닉스) 남은 돈으로 1주는 산다
         if (qty > 0) { await send({ side: 'buy', code: want.code, qty, price: px }, want); left -= qty * px * (1 + FEE); }
-        else { short++; if (px * (1 + FEE) > slot) this.cantBuy.codes.add(want.code); }   // 1주가 한 칸보다 비싸면 그날은 다시 시도하지 않음
+        else { short++; if (px * (1 + FEE) > this.value) this.cantBuy.codes.add(want.code); }   // 1주가 몫 전체보다 비싸면 그날은 다시 시도하지 않음
       }
       if (short) this.why = `${this.label} 몫 현금이 모자라 ${short}종목은 살 수 없어요(1주 값이 커요).`;
     }
