@@ -1,30 +1,28 @@
 'use strict';
-// 꼬마 마왕 마스코트. mood: happy(상승) / calm(보합) / cry(하락) / sleep(장 마감) / worry(정지·손실 한도 근접)
+// 꼬마 마왕 = 앱 아이콘의 마왕 그대로(web/icon.svg에서 뽑아 붙여 넣음). 얼굴만 기분에 따라 바꾼다.
+// mood: happy(상승) / calm(보합) / cry(하락) / sleep(장 마감) / worry(정지·손실 한도 근접)
 (() => {
-  const INK = '#4a1606';
-  const eyes = {
-    happy: `<path d="M20 33q4-5 8 0M36 33q4-5 8 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`,
-    calm: `<circle cx="24" cy="33" r="3" fill="${INK}"/><circle cx="40" cy="33" r="3" fill="${INK}"/><circle cx="25" cy="32" r="1" fill="#fff"/><circle cx="41" cy="32" r="1" fill="#fff"/>`,
-    cry: `<path d="M20 31q4 4 8 0M36 31q4 4 8 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`
-      + `<path class="dv-tear" d="M23 36q-2.5 4 0 6q2.5-2 0-6z" fill="#6fc3ff"/><path class="dv-tear dv-tear2" d="M41 36q-2.5 4 0 6q2.5-2 0-6z" fill="#6fc3ff"/>`,
-    sleep: `<path d="M20 34h8M36 34h8" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><text class="dv-z" x="48" y="14" font-size="11" font-weight="800" fill="#8a7bd8">z</text>`,
-    worry: `<circle cx="24" cy="34" r="3" fill="${INK}"/><circle cx="40" cy="34" r="3" fill="${INK}"/><path d="M19 27l8 3M45 27l-8 3" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`,
+  const ART = "<defs><radialGradient id=\"dv-bg\" cx=\"50%\" cy=\"45%\" r=\"70%\"><stop offset=\"0\" stop-color=\"#dcfbea\"/><stop offset=\"1\" stop-color=\"#5fcf9f\"/></radialGradient><radialGradient id=\"dv-skin\" cx=\"38%\" cy=\"28%\" r=\"80%\"><stop offset=\"0\" stop-color=\"#ff8a80\"/><stop offset=\".45\" stop-color=\"#f2443f\"/><stop offset=\"1\" stop-color=\"#c41f26\"/></radialGradient><linearGradient id=\"dv-hornG\" x1=\"0\" y1=\"1\" x2=\"0\" y2=\"0\"><stop offset=\"0\" stop-color=\"#d1262d\"/><stop offset=\"1\" stop-color=\"#ff8f86\"/></linearGradient><linearGradient id=\"dv-metal\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#8d96a8\"/><stop offset=\".5\" stop-color=\"#4b5263\"/><stop offset=\"1\" stop-color=\"#2c313d\"/></linearGradient><radialGradient id=\"dv-gold\" cx=\"38%\" cy=\"30%\" r=\"80%\"><stop offset=\"0\" stop-color=\"#fff0a3\"/><stop offset=\".5\" stop-color=\"#ffc933\"/><stop offset=\"1\" stop-color=\"#e59a0c\"/></radialGradient></defs>  <g stroke=\"#4a1606\" stroke-width=\"7\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M326 426 C380 456 440 456 462 432\" fill=\"none\" stroke-width=\"9\"/><path d=\"M462 432 C450 428 446 418 450 404 C462 408 472 402 478 390 C486 408 482 428 462 432 Z\" fill=\"url(#dv-hornG)\"/><path d=\"M168 300 C130 280 104 260 92 230 C108 238 116 236 124 228 C128 244 138 248 146 246 C146 262 156 270 170 272 Z\" fill=\"#e0353a\"/><path d=\"M344 300 C382 280 408 260 420 230 C404 238 396 236 388 228 C384 244 374 248 366 246 C366 262 356 270 342 272 Z\" fill=\"#e0353a\"/><ellipse cx=\"214\" cy=\"438\" rx=\"30\" ry=\"16\" fill=\"#d42f33\"/><ellipse cx=\"298\" cy=\"438\" rx=\"30\" ry=\"16\" fill=\"#d42f33\"/><path d=\"M182 138 C170 104 176 74 196 52 C204 86 222 108 236 116 Z\" fill=\"url(#dv-hornG)\"/><path d=\"M330 138 C342 104 336 74 316 52 C308 86 290 108 276 116 Z\" fill=\"url(#dv-hornG)\"/><path d=\"M256 98 C346 98 384 160 380 226 C378 262 362 286 348 298 C370 332 368 400 334 432 L178 432 C144 400 142 332 164 298 C150 286 134 262 132 226 C128 160 166 98 256 98 Z\" fill=\"url(#dv-skin)\"/><path d=\"M344 316 C372 330 384 356 378 378\" fill=\"none\" stroke-width=\"30\" stroke=\"#4a1606\"/><path d=\"M344 316 C372 330 384 356 378 378\" fill=\"none\" stroke-width=\"18\" stroke=\"#e8393b\"/><circle cx=\"398\" cy=\"358\" r=\"58\" fill=\"url(#dv-gold)\" stroke-width=\"8\"/><circle cx=\"398\" cy=\"358\" r=\"42\" fill=\"none\" stroke=\"#c47c06\" stroke-width=\"5\"/><path d=\"M374 338 L386 380 L398 348 L410 380 L422 338 M368 356 L428 356\" fill=\"none\" stroke=\"#7a4300\" stroke-width=\"8\"/><circle cx=\"352\" cy=\"386\" r=\"16\" fill=\"#f04a4a\"/><path d=\"M170 312 C132 316 110 300 106 268\" fill=\"none\" stroke-width=\"32\" stroke=\"#4a1606\"/><path d=\"M170 312 C132 316 110 300 106 268\" fill=\"none\" stroke-width=\"20\" stroke=\"#ea3d3f\"/><path d=\"M128 312 C126 290 150 284 160 300\" fill=\"#f25a55\" stroke-width=\"5\"/><circle cx=\"104\" cy=\"256\" r=\"16\" fill=\"#f04a4a\"/></g>  <ellipse cx=\"256\" cy=\"372\" rx=\"58\" ry=\"44\" fill=\"#ff9d8f\" opacity=\".55\"/>";
+  const SHINE = "<ellipse cx=\"208\" cy=\"138\" rx=\"30\" ry=\"14\" fill=\"#fff\" opacity=\".35\" transform=\"rotate(-20 208 138)\"/>";
+  const EYES = "<ellipse cx=\"212\" cy=\"208\" rx=\"17\" ry=\"22\" fill=\"#2a0c05\"/><ellipse cx=\"300\" cy=\"208\" rx=\"17\" ry=\"22\" fill=\"#2a0c05\"/><circle cx=\"218\" cy=\"200\" r=\"6.5\" fill=\"#fff\"/><circle cx=\"306\" cy=\"200\" r=\"6.5\" fill=\"#fff\"/><circle cx=\"207\" cy=\"216\" r=\"3\" fill=\"#fff\"/><circle cx=\"295\" cy=\"216\" r=\"3\" fill=\"#fff\"/>";
+  const CHEEKS = "<ellipse cx=\"180\" cy=\"248\" rx=\"22\" ry=\"12\" fill=\"#ffb3c1\" opacity=\".9\"/><ellipse cx=\"332\" cy=\"248\" rx=\"22\" ry=\"12\" fill=\"#ffb3c1\" opacity=\".9\"/>";
+  const FACE = {
+    happy: EYES + CHEEKS + "<path d=\"M230 240 Q256 244 282 240 Q280 276 256 278 Q232 276 230 240 Z\" fill=\"#5a1406\" stroke=\"#4a1606\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M240 266 Q256 252 272 266 Q266 276 256 277 Q246 276 240 266 Z\" fill=\"#ff6f91\"/><path d=\"M238 242 L244 252 L250 243 Z M274 242 L268 252 L262 243 Z\" fill=\"#fff\"/>",
+    calm: EYES + CHEEKS + '<path d="M232 248 Q256 268 280 248" fill="none" stroke="#2a0c05" stroke-width="8" stroke-linecap="round"/>',
+    cry: CHEEKS + '<path d="M192 204 Q212 224 232 204M280 204 Q300 224 320 204" fill="none" stroke="#2a0c05" stroke-width="9" stroke-linecap="round"/>'
+      + '<path class="dv-tear" d="M206 226 q-12 20 0 30 q12 -10 0 -30z" fill="#5db8ff" stroke="#2b6fb0" stroke-width="3"/>'
+      + '<path class="dv-tear dv-tear2" d="M306 226 q-12 20 0 30 q12 -10 0 -30z" fill="#5db8ff" stroke="#2b6fb0" stroke-width="3"/>'
+      + '<path d="M232 272 Q256 248 280 272" fill="none" stroke="#2a0c05" stroke-width="8" stroke-linecap="round"/>',
+    sleep: CHEEKS + '<path d="M194 212 H230M282 212 H318" stroke="#2a0c05" stroke-width="9" stroke-linecap="round"/>'
+      + '<ellipse cx="256" cy="258" rx="10" ry="8" fill="#5a1406"/>'
+      + '<text class="dv-z" x="388" y="120" font-size="80" font-weight="800" fill="#7a68d8" stroke="#fff" stroke-width="4" paint-order="stroke">z</text>',
+    worry: EYES + CHEEKS + '<path d="M228 262 q14 -14 28 0 t28 0" fill="none" stroke="#2a0c05" stroke-width="8" stroke-linecap="round"/>'
+      + '<path d="M360 150 q-14 24 0 34 q14 -10 0 -34z" fill="#9ed8ff" stroke="#2b6fb0" stroke-width="3"/>',
   };
-  const mouth = {
-    happy: `<path d="M24 42q8 9 16 0z" fill="${INK}"/><path d="M27 42.5l2 3l2-3z" fill="#fff"/>`,
-    calm: `<path d="M27 44q5 4 10 0" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`,
-    cry: `<path d="M26 47q6-6 12 0" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`,
-    sleep: `<ellipse cx="32" cy="45" rx="2.6" ry="2" fill="${INK}"/>`,
-    worry: `<path d="M25 46q3.5-3 7 0t7 0" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`,
-  };
+  let n = 0;
   function svg(mood = 'calm', label = '') {
-    const m = eyes[mood] ? mood : 'calm';
-    return `<svg class="devil dv-${m}" viewBox="0 0 64 64" role="img" aria-label="${label || '마왕'}">`
-      + `<path d="M15 22C10 14 11 7 16 2c1 8 5 12 9 14zM49 22c5-8 4-15-1-20c-1 8-5 12-9 14z" fill="#d1262d" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`
-      + `<circle cx="32" cy="36" r="23" fill="#f2443f" stroke="${INK}" stroke-width="2.4"/>`
-      + `<ellipse cx="25" cy="25" rx="7" ry="4" fill="#fff" opacity=".28"/>`
-      + `<ellipse cx="17" cy="42" rx="4" ry="2.6" fill="#ff9aa8" opacity=".8"/><ellipse cx="47" cy="42" rx="4" ry="2.6" fill="#ff9aa8" opacity=".8"/>`
-      + eyes[m] + mouth[m] + '</svg>';
+    const m = FACE[mood] ? mood : 'calm', k = `dv${++n}-`;   // 그림마다 그라데이션 id를 따로: 숨은 탭의 같은 id를 가리키면 색이 안 나온다
+    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '마왕'}">${ART.replaceAll('dv-', k)}<g>${FACE[m]}</g>${SHINE}</svg>`;
   }
   window.Devil = { svg };
 })();

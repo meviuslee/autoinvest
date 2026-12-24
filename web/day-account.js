@@ -65,6 +65,38 @@
     return list;
   }
 
+  // 모의(실제 주문) vs 가상(분봉 가격으로 체결됐다고 가정) — 같은 전략, 둘 다 있는 날만 비교
+  function compare(v, lab) {
+    const book = (lab?.books || []).find((b) => b.id === v.book);
+    const box = el('div', 'da-vs');
+    if (!book) { box.append(el('p', 'muted small', '같은 전략의 가상 장부를 찾지 못했어요.')); return box; }
+    const virt = new Map((book.history || []).map((h) => [h.day, h.ret]));
+    const t = book.today;
+    if (t?.day && !virt.has(t.day) && t.start > 0) virt.set(t.day, t.equity / t.start - 1);
+    const both = series(v).filter((d) => Number.isFinite(d.r) && Number.isFinite(virt.get(d.day))).map((d) => ({ day: d.day, m: d.r, g: virt.get(d.day) }));
+    if (!both.length) { box.append(el('p', 'muted small', '가상 장부와 겹치는 날이 쌓이면 차이를 보여 줘요.')); return box; }
+    const cum = (k) => both.reduce((a, d) => a * (1 + d[k]), 1) - 1;
+    const m = cum('m'), g = cum('g'), avg = both.reduce((a, d) => a + d.m - d.g, 0) / both.length;
+    const absAvg = both.reduce((a, d) => a + Math.abs(d.m - d.g), 0) / both.length;   // +2, −2가 상쇄돼 0으로 보이지 않게
+    const pp = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(2)}%p`;
+    const dl = el('dl', 'facts');
+    for (const [dt, dd, c] of [['모의(실제 주문)', pct(m), tone(m)], ['가상 장부', pct(g), tone(g)], [`차이 · ${both.length}일`, pp(m - g), tone(m - g)], ['하루 평균 차이', pp(avg), tone(avg)], ['하루 평균 벌어짐', `${(absAvg * 100).toFixed(2)}%p`, '']]) {
+      const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); dl.append(d);
+    }
+    const tb = el('table', 'da-vs-table'), head = el('tr');
+    for (const h of ['날짜', '모의', '가상', '차이']) head.append(el('th', '', h));
+    tb.append(head);
+    for (const d of both.slice(-5).reverse()) {
+      const tr = el('tr');
+      tr.append(el('td', '', d.day.slice(5).replace('-', '.')), el('td', tone(d.m), pct(d.m)), el('td', tone(d.g), pct(d.g)), el('td', tone(d.m - d.g), pp(d.m - d.g)));
+      tb.append(tr);
+    }
+    const gap = absAvg;
+    const verdict = both.length < 5 ? `아직 ${both.length}일치라 판단은 일러요(5일부터).` : gap <= 0.001 ? '차이가 작아요. 가상 장부 결과를 꽤 믿어도 돼요.' : gap <= 0.003 ? '차이가 조금 있어요. 실제 체결가·미체결 영향이에요.' : '차이가 커요. 가상 결과만 보고 판단하면 위험해요.';
+    box.append(dl, tb, el('p', 'fine', `${verdict} 가상 장부는 분봉 가격에 바로 체결됐다고 가정하고, 모의는 한투에 실제로 낸 주문이라 체결가·미체결·지연만큼 달라져요.`));
+    return box;
+  }
+
   function render(v) {
     if (v.off) { box.hidden = true; return; }
     box.hidden = false;
@@ -75,7 +107,9 @@
       .map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; }));
     $('da-chart').replaceChildren(rows.length ? chart(rows) : el('p', 'muted small', '장이 한 번 끝나면 그래프가 생겨요.'));
     $('da-trades').replaceChildren(trades(v.fills || []));
+    if ($('da-vs')) $('da-vs').replaceChildren(compare(v, lab));
   }
+  let lab = null;
 
   async function load() {
     if (document.hidden) return;
@@ -84,7 +118,9 @@
       const r = await fetch('/api/day-exec', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (r.status === 404) { box.hidden = true; return; }   // 이 기능이 없는 서버(PC)
       if (!r.ok) throw new Error(r.status);
-      render(await r.json()); err.hidden = true;
+      const v = await r.json();
+      try { const q = await fetch('/api/daytrade', { cache: 'no-store', headers: { Accept: 'application/json' } }); if (q.ok) lab = await q.json(); } catch {}   // 가상 장부는 없어도 카드는 그린다
+      render(v); err.hidden = true;
     } catch {   // 조회 실패와 '기록 없음'을 구분해 보여 준다
       box.hidden = false; err.hidden = false;
       err.textContent = $('da-sum').childElementCount ? '갱신하지 못했어요. 마지막으로 받은 내용을 보여 줘요.' : '단타 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해요.';

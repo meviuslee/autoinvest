@@ -1629,3 +1629,54 @@ button, input, select {
 @media (prefers-reduced-motion: reduce) { .dv-happy, .dv-tear, .dv-z { animation: none; } }
 .theme-switch { width: 100%; }
 .theme-switch button { flex: 1; }
+
+/* 12/24d 귀여운 글씨: 제목·숫자·버튼은 주아체(앱 안에 들어 있는 글꼴, OFL), 긴 본문은 읽기 쉽게 기본 글꼴 */
+@font-face { font-family: "Jua"; src: url("/jua.ttf") format("truetype"); font-display: swap; }
+h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .item-name strong,
+.return-row strong, .hero-split strong, button, .tag, .status, .target, .count, .bottom-nav button,
+.brand strong, #mascot-say, .lb-name strong, .lb-value strong, .da-vs-table {
+  font-family: "Jua", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  font-weight: 400; font-synthesis: none; letter-spacing: 0;
+}
+.hero .equity { font-weight: 400; letter-spacing: 0; }
+
+/* 12/24d 총 평가금액 카드 = 앱 아이콘의 민트 배경 */
+.card.hero {
+  color: #0b3d2c;
+  background: radial-gradient(90% 80% at 100% 0%, rgba(255,255,255,.55), transparent 60%), linear-gradient(150deg, #dcfbea 0%, #9fe6c4 55%, #5fcf9f 100%);
+  border-color: #7fd6ae;
+  box-shadow: 0 2px 4px rgba(11,61,44,.08), 0 12px 28px rgba(31,127,92,.22);
+}
+.card.hero::before { background: linear-gradient(90deg, transparent, rgba(255,255,255,.9) 30%, rgba(242,68,63,.6) 70%, transparent); }
+.hero h1, .hero .return-row > span, .hero-split span { color: #23654c; }
+.hero .equity, .hero .hero-split strong { color: #0b3d2c; }
+.hero .hero-split, .hero .hero-split > div + div { border-color: rgba(11,61,44,.18); }
+.hero .gain { color: #c4161c !important; }
+.hero .loss { color: #1d4fd8 !important; }
+.hero .status { background: rgba(255,255,255,.6); color: #0b5a40; border-color: rgba(11,90,64,.25); }
+.hero .status.halted, .hero .status.error { color: #a3121a; background: rgba(255,255,255,.7); }
+.hero .status.paused, .hero .status.warn { color: #8a5200; background: rgba(255,255,255,.7); }
+#mascot-say { background: rgba(255,255,255,.7); color: #0b3d2c; font-size: .95rem; }
+#mascot-face { width: 64px; height: 64px; }
+@media (prefers-color-scheme: dark) {
+  .card.hero {
+    color: #e6fff3;
+    background: radial-gradient(90% 80% at 100% 0%, rgba(95,207,159,.25), transparent 60%), linear-gradient(150deg, #134a37 0%, #0e3527 55%, #0a271d 100%);
+    border-color: #1f6b50; box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 8px 22px rgba(0,0,0,.25);
+  }
+  .hero h1, .hero .return-row > span, .hero-split span { color: #9fdcc0; }
+  .hero .equity, .hero .hero-split strong { color: #f2fff8; }
+  .hero .hero-split, .hero .hero-split > div + div { border-color: rgba(159,220,192,.2); }
+  .hero .gain { color: #ffadb3 !important; }
+  .hero .loss { color: #a9c6ff !important; }
+  .hero .status { background: rgba(255,255,255,.08); color: #bff0d8; border-color: rgba(159,220,192,.3); }
+  #mascot-say { background: rgba(255,255,255,.1); color: #e6fff3; }
+}
+
+/* 모의 vs 가상 */
+.da-vs .facts { margin-bottom: 10px; }
+.da-vs-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.da-vs-table th { color: var(--muted); font-weight: 400; text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.da-vs-table td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.da-vs-table th:first-child, .da-vs-table td:first-child { text-align: left; }
+.da-face { width: 48px; height: 48px; }
