@@ -583,16 +583,17 @@
     }
 
     const W = Math.max(220, Math.floor(plot.clientWidth || 280));
-    const H = 344, L = 6, R = W - 49;
-    const top = 18, bottom = 193, volumeTop = 207, volumeBottom = 246;
-    const oscTop = 261, oscBottom = 321;
+    // 12/24: 폰에서 너무 길어 보여 높이를 줄였다(344 → 276). 가격 칸이 가로폭의 약 40%.
+    const H = 276, L = 6, R = W - 49;
+    const top = 14, bottom = 156, volumeTop = 166, volumeBottom = 194;
+    const oscTop = 204, oscBottom = 252;
     const count = full ? bars.length : Math.min(120, bars.length);
     offset = clamp(offset, 0, bars.length - count);
     const end = bars.length - offset;
     const start = end - count;
     const step = (R - L) / count;
     const x = i => L + (i - start + .5) * step;
-    const width = Math.max(.65, Math.min(7, step * .72));
+    const width = Math.max(.65, Math.min(4.5, step * .62));
     const p = position();
 
     let lo = Infinity, hi = -Infinity, maxVolume = 1;
@@ -668,7 +669,7 @@
       const i = start + Math.round((count - 1) * j / Math.max(ticks - 1, 1));
       const tx = x(i);
       line(tx, top, tx, oscBottom, 'dt-grid dt-grid-v');
-      label(j === 0 ? L : j === ticks - 1 ? R : tx, 339, hm(barTime(bars[i])),
+      label(j === 0 ? L : j === ticks - 1 ? R : tx, H - 5, hm(barTime(bars[i])),
         j === 0 ? 'start' : j === ticks - 1 ? 'end' : 'middle');
     }
 
@@ -789,8 +790,8 @@
       svg('line', { x1: g.L, y1: cy, x2: g.R, y2: cy, class: 'dt-cross-line' }),
       svg('circle', { cx, cy, r: 3.5, class: 'dt-cross-dot' }));
     const tx = clamp(cx, g.L + 20, g.R - 20);
-    g.cross.append(svg('rect', { x: tx - 20, y: 325, width: 40, height: 17, rx: 4, class: 'dt-cross-bg' }));
-    const time = svg('text', { x: tx, y: 337, 'text-anchor': 'middle', class: 'dt-cross-text' });
+    g.cross.append(svg('rect', { x: tx - 20, y: g.H - 19, width: 40, height: 17, rx: 4, class: 'dt-cross-bg' }));
+    const time = svg('text', { x: tx, y: g.H - 7, 'text-anchor': 'middle', class: 'dt-cross-text' });
     time.textContent = hm(barTime(b));
     g.cross.append(time);
     updateReadout(i);

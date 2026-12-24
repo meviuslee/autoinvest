@@ -38,7 +38,7 @@
     st.className = 'tag ' + (v.halted ? 'halted' : v.paused ? 'paused' : v.held.length ? 'running' : '');   // 상태 색은 손익 색(빨강·파랑)과 따로
     const h = v.held[0];
     $('dx-note').textContent = v.halted || (v.error ? `최근 오류: ${v.error}` :
-      `단타 전략(c-orb)이 사고팔 때 모의계좌에서 같이 사고팔아요. 계좌의 ${Math.round(v.share * 100)}%를 쓰고, 고점에서 ${Math.round(v.stop * 100)}% 빠지면 멈춰요.`);
+      (v.why ? `지금 상태: ${v.why} ` : '') + `단타 전략(c-orb)이 사고팔 때 모의계좌에서 같이 사고팔아요. 계좌의 ${Math.round(v.share * 100)}%를 쓰고, 고점에서 ${Math.round(v.stop * 100)}% 빠지면 멈춰요.`);
     $('dx-value').textContent = v.start ? `${won(v.value)} (${pct(v.ret)})` : '첫 장중 점검 때 시작';
     $('dx-today').textContent = v.today ? pct((v.today.end - (v.today.in || 0)) / v.today.start - 1) : '—';
     $('dx-hold').textContent = h ? `${NAMES[h.code] || h.code} ${h.qty}주` : '없음';

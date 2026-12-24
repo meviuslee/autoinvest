@@ -840,3 +840,11 @@
     transition: none;
   }
 }
+
+/* 12/24 단타 박스를 덜 크게: 버튼 줄·여백을 줄임 */
+.dt-controls .dt-chip, .dt-codes .dt-chip, .dt-control-row .dt-chip { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: .82rem; }
+.dt-chart-card.dt-chart-card.dt-chart-card { padding-top: 16px; padding-bottom: 16px; }
+.dt-controls { gap: 6px; }
+/* 12/24 가상 장부 카드도 촘촘하게 */
+.dt-book .dt-position { padding: 6px 12px; min-height: 0; margin: 6px 0; }
+.dt-book .dt-row { margin-top: 4px; margin-bottom: 4px; }
