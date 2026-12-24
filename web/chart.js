@@ -5,14 +5,14 @@
   if (!root) return;
 
   const instruments = [
-    ['069500', '국장', 'KODEX 200'],
-    ['360750', '미장', 'TIGER 미국S&P500']
+    ['069500', '한국', 'KODEX 200'],
+    ['360750', '미국', 'TIGER 미국S&P500']
   ];
   const periods = [
     ['1d', '오늘'], ['5d', '5일'], ['1m', '1개월'],
     ['3m', '3개월'], ['1y', '1년'], ['all', '전체']
   ];
-  const seriesNames = ['내 수익률', '국장', '미장'];
+  const seriesNames = ['내 계좌', 'KODEX 200', '미국 S&P500'];
   const svgNS = 'http://www.w3.org/2000/svg';
   const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
   const seoulDate = new Intl.DateTimeFormat('sv-SE', {
@@ -201,7 +201,7 @@
   priceDetail.append(detailTitle, detailValues);
   const priceLegend = node('div', 'ch-legend ch-price-legend');
   const priceNote = node('p', 'fine');
-  const delayNote = node('p', 'fine ch-delay', '시세는 약 1분 지연될 수 있어요.');
+  const delayNote = node('p', 'fine ch-delay', '시세는 1분쯤 늦을 수 있어요.');
   priceCard.append(
     instrumentsUI.element, quote, rangeUI.element, toolbar, priceWarning,
     pricePlot.box, priceDetail, priceLegend, priceNote, delayNote
@@ -984,7 +984,7 @@
     setText(assetValue, money(state?.equity ?? latest?.value));
     if (!points.length) {
       const content = intraday && !entry?.data
-        ? loading(entry) : intraday ? '오늘은 아직 자산 기록이 없어요.' : '아직 자산 기록이 없어요.';
+        ? loading(entry) : intraday ? '오늘 쌓인 기록이 없어요. 지난 기록은 "전체"에서 볼 수 있어요.' : '아직 자산 기록이 없어요.';
       clearPlot(assetPlot, content);
       message(assetNote, '');
       return;
@@ -1057,7 +1057,7 @@
     drawSeries(comparePlot, points, true, false);
     const start = base.date === history[0].date ? '첫 기록일' : '첫 공통 거래일';
     message(compareNote,
-      `${start} ${dayLabel(base.date)}을 0%로 맞췄어요. ${dayLabel(last.date)}까지 공통 거래일의 평가금액과 수정주가를 비교해요.`);
+      `${start} ${dayLabel(base.date)}을 0%로 놓고 ${dayLabel(last.date)}까지 비교했어요. ETF는 분배금을 반영한 가격이에요.`);
   }
 
   function render() {

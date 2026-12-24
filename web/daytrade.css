@@ -849,9 +849,80 @@
 .dt-book .dt-position { padding: 6px 12px; min-height: 0; margin: 6px 0; }
 .dt-book .dt-row { margin-top: 4px; margin-bottom: 4px; }
 
-/* 산업 top5 카드 */
-.fx-list li{display:grid;grid-template-columns:1fr auto 4.5em;gap:8px;align-items:center}
-.fx-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fx-state{font-size:.82rem}
-.fx-r{text-align:right;font-variant-numeric:tabular-nums}
-.fx-alt{grid-column:1/-1;font-size:.75rem;margin-top:-4px}
+
+/* 단일종목 top5 카드 (12/25 재구성) */
+.fx-sub { margin: -4px 0 12px; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+.fx-stats { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.fx-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--soft); min-width: 0; }
+.fx-stat span { color: var(--muted); font-size: .8rem; }
+.fx-stat strong { font-size: 1.06rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-basis { margin: 12px 0 2px; color: var(--muted); font-size: .86rem; }
+.fx-basis[hidden] { display: none; }
+.fx-wait { margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; background: var(--soft); }
+.fx-list { margin: 0; padding: 0; list-style: none; }
+.fx-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fx-list li:last-child { border-bottom: 0; }
+.fx-name { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-r { font-size: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
+.fx-from { color: var(--muted); font-size: .8rem; }
+.fx-state { font-size: .8rem; text-align: right; white-space: nowrap; }
+.fx-alt { grid-column: 1 / -1; margin-top: 3px; padding: 5px 9px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: .78rem; }
+.fx-more { margin-top: 10px; border-top: 1px solid var(--line); }
+.fx-more summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: .95rem; }
+.fx-more summary::-webkit-details-marker { display: none; }
+
+.fx-rules { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.fx-rules li { display: grid; grid-template-columns: 6.2em 1fr; gap: 8px; font-size: .86rem; line-height: 1.5; }
+.fx-rules b { font-weight: 400; color: var(--accent); }
+.fx-past-head { margin-top: 6px !important; padding-top: 12px; border-top: 1px solid var(--line); }
+.fx-past-note { font-size: .8rem; }
+#fx-past .da-vs-table td.fx-td-basis { font-size: .82rem; color: var(--muted); }
+
+/* 단타 탭 하위 탭 (12/25) */
+.dt-off { display: none !important; }
+.dt-views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 8px; padding: 4px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.dt-view { min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px 4px; border-radius: 12px; color: var(--muted); }
+.dt-view span { font-size: 1rem; }
+.dt-view small { font-size: .7rem; color: var(--subtle); white-space: nowrap; }
+.dt-view[aria-selected="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px rgba(20, 10, 48, .08); }
+.dt-view[aria-selected="true"] small { color: var(--muted); }
+.dt-view-intro { margin: 0 4px 12px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+
+/* 전략 목록: 카드 13장 대신 한 카드 안의 2줄 목록 */
+.dt-books { gap: 0; padding: 14px 16px 6px; border: 1px solid var(--line); border-radius: var(--radius, 20px); background: var(--surface); box-shadow: var(--mawang-shadow, none); }
+.dt-books-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dt-books-head h2 { font-size: 1.125rem; margin: 0; }
+.dt-books-help { margin: 4px 0 6px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.dt-books .dt-book { margin: 0 !important; padding: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; background: transparent; }
+.dt-books .dt-book.dt-selected { box-shadow: inset 3px 0 0 var(--accent) !important; }
+.dt-books .dt-book.dt-selected .dt-summary { padding-left: 10px; }
+.dt-summary.dt-compact { padding: 11px 0 10px; display: grid; gap: 3px; }
+.dt-c1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dt-c1 .dt-name { flex: 1; min-width: 0; font-size: .98rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-c-ret { font-size: 1rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dt-idle .dt-c-ret { color: var(--subtle); font-size: .82rem; }
+.dt-c2 { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: .78rem; }
+.dt-c2 b { font-weight: 400; }
+.dt-c-hold { color: var(--text); }
+.dt-test-line { margin: 0 0 8px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.dt-test-line b { font-weight: 400; }
+.dt-book .dt-detail { padding: 0 0 12px; }
+.sub-head { margin: 14px 0 6px !important; padding-top: 12px; border-top: 1px solid var(--line); min-height: 0; }
+.sub-note { font-size: .78rem; text-align: right; }
+.da-day { margin: 12px 0 2px; font-size: .86rem; color: var(--muted); }
+.da-trades .da-day:first-child { margin-top: 2px; }
+#da-chart { margin-top: 4px; }
+.fx-more { border-bottom: 1px solid var(--line); }
+.fx-more summary { min-height: 42px; }
+.fx-more + .sub-head { border-top: 0; padding-top: 0; margin-top: 12px !important; }
+.card .da-day { margin: 12px 0 2px; font-size: .84rem; color: var(--muted); }
+.card .da-trades .da-day:first-child { margin-top: 0; }
+.dt-books .dt-chevron { display: block; font-size: 0; }
+.dt-books .dt-book[open] .dt-chevron { transform: rotate(-135deg); margin-top: 4px; }
+.dt-heading { margin: 0 2px 8px; }
+.dt-heading .dt-sync { align-items: center; gap: 8px; margin: 0; }
+.dt-heading .dt-sync > span:nth-child(2) { flex: 1; }
+.dt-books .dt-chevron { width: 9px; height: 9px; flex: none; }
+.dt-books .dt-detail { padding: 2px 4px 12px; }
+.dt-books .dt-jump { margin: 4px 0 12px; min-height: 44px; }
+.dt-books .dt-subtitle { margin: 12px 0 4px; font-size: .95rem; }

@@ -93,10 +93,9 @@
     const ranked = [...data.strategies].sort((a, b) => b.ret - a.ret);
     const note = failed || data.error ? el('p', 'notice warn', '최근 시세를 가져오지 못해 마지막 결과를 보여주고 있어요.') : null;
     root.replaceChildren(title,
-      el('article', 'card', el('div', 'section-head', el('h2', '', '가상 수익률'), el('span', 'tag', '각 1,000만원')), ...(note ? [note] : []), chart(ranked),
+      el('article', 'card', el('div', 'section-head', el('h2', '', '가상 수익률', window.Help?.button('lab')), el('span', 'tag', '각 1,000만원')), ...(note ? [note] : []), chart(ranked),
         el('div', 'lb-list', ...ranked.map(card))),
-      el('p', 'fine', '모두 가상 계산이며 한투 모의계좌의 주문에는 영향이 없어요. 전날까지의 시세로 정하고 다음 거래일 시가에 사고판 것으로 계산해요. 매매 비용과 매매차익 세금 15.4%를 뺀 결과예요.'),
-      el('p', 'fine', '과거 시험은 여러 방법 중 성적이 좋은 것을 고른 결과라 앞으로는 이보다 낮을 수 있어요.'));
+      el('p', 'fine lab-note', '모두 가상 계산이라 모의계좌 주문과는 관계없어요. 비용과 세금(15.4%)을 뺀 결과예요.'));
     root.scrollTop = top;
   }
   async function load() {

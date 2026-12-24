@@ -7,7 +7,7 @@
   const pct = (v) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) * 100).toFixed(1)}%` : '—';
   const tone = (v) => v > 0 ? 'gain' : v < 0 ? 'loss' : '';
   const TAG = { '강세': 'up', '약세': 'down', '급락': 'down', '200일선 아래': '' };
-  const NEWS = { 2: '호재++', 1: '호재', 0: '·', '-1': '악재', '-2': '악재--' };
+  const NEWS = { 2: '큰 호재', 1: '호재', 0: '중립', '-1': '악재', '-2': '큰 악재' };
   async function load() {
     if (document.hidden) return;
     try {
@@ -21,7 +21,7 @@
     box.hidden = false;
     const g = data?.[tab], note = document.getElementById('sx-note');
     if (!g) { note.textContent = data?.error ? `준비 중: ${data.error}` : '장 마감 뒤 처음 계산해요.'; document.getElementById('sx-rows').replaceChildren(); return; }
-    note.textContent = `${(data.updatedAt || '').slice(5, 16).replace('T', ' ')} 갱신 · 시장(${tab === 'kr' ? 'KODEX 200' : 'S&P500'}) 3개월 ${pct(g.bench?.m3)} · 시장 대비 = 3개월 수익률 차이. 산업 갈아타기는 백테스트에서 실패해 매매엔 안 쓰고, 급락하면 알려만 줘요.`;
+    note.textContent = `${(data.updatedAt || '').slice(5, 16).replace('T', ' ')} 갱신 · 같은 3개월 동안 ${tab === 'kr' ? 'KODEX 200' : 'S&P500'}은 ${pct(g.bench?.m3)}, 시장 대비는 이 값과의 차이예요. 매매에는 쓰지 않고, 급락하면 알려 드려요.`;
     document.getElementById('sx-rows').replaceChildren(...g.rows.map((r) => {
       const tr = document.createElement('tr'), tags = document.createElement('td');
       for (const t of r.tags) { const s = document.createElement('span'); s.className = 'sx-tag ' + (TAG[t] || ''); s.textContent = t === '200일선 아래' ? '추세↓' : t; tags.append(s); }

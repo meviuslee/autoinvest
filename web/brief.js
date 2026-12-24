@@ -24,15 +24,24 @@
   }
   function render(b) {
     const body = document.getElementById('mb-body'), note = document.getElementById('mb-note');
-    if (!b) { box.hidden = false; note.textContent = '평일 아침 7시 30분쯤 와요.'; body.replaceChildren(); return; }
+    if (!b) { box.hidden = false; document.getElementById('mb-day').textContent = ''; window.PickWhy = {}; note.textContent = '평일 아침 7시 전후에 와요.'; body.replaceChildren(); return; }
     box.hidden = false;
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    note.textContent = `${b.day}${b.day === today ? '' : ' (지난 브리프)'} · 기사 ${b.articles}건 · 숫자는 직접 받은 값, 글은 AI · 정보용`;
+    document.getElementById('mb-day').textContent = `${b.day.slice(5).replace('-', '.')}${b.day === today ? ' 오늘' : ' 지난 브리프'}`;
+    note.textContent = `기사 ${b.articles}건을 AI가 정리했어요. 숫자는 시세 자료에서 직접 받았어요.`;
+    window.PickWhy = { ...(b.pickWhy || {}), day: b.day.slice(5).replace('-', '.') };   // 종목 설명 시트에서 '고른 이유'로 보여 준다
     const sc = score;
-    const scoreLine = el('p', 'fine', sc?.days ? `업종 판단 채점: ${sc.days}일 · 적중 ${sc.hits}/${sc.calls} (${Math.round(sc.hitRate * 100)}%)${sc.avgSpread != null ? ` · 유리−불리 하루 평균 ${(sc.avgSpread * 100).toFixed(2)}%p` : ''} — 50%를 꾸준히 넘어야 의미 있어요.` : '업종 판단 채점: 장 마감 뒤 처음 매겨요.');
+    const scoreLine = el('p', 'fine', sc?.days ? `지금까지 업종 예측 ${sc.calls}번 중 ${sc.hits}번 맞았어요(${Math.round(sc.hitRate * 100)}%, ${sc.days}일). 꾸준히 50%를 넘어야 믿을 만해요.` : '업종 예측 성적은 장이 끝나면 매겨요.');
     const m = b.market || {};
     const head = el('p', 'mb-head', b.headline);
-    const sum = el('p', '', b.summary);
+    const sum = el('p', 'mb-sum' + (open ? '' : ' clamp'), b.summary);
+    const picks = el('div', 'mb-picks');
+    if (b.picks?.length) {
+      picks.append(el('h3', '', `${b.day === today ? '오늘의' : '지난'} 후보 ${b.picks.length}종목`), el('p', 'fine', '단일종목 top5에 쓰여요. 09:10~09:30에 오르는 종목만 사요.'));
+      const ol = el('ol');
+      for (const c of b.picks) { const li = el('li', 'tappable'); li.dataset.code = c; li.dataset.name = b.pickNames?.[c] || ''; li.append(el('strong', '', b.pickNames?.[c] || c), el('span', '', b.pickWhy?.[c] || '')); ol.append(li); }
+      picks.append(ol);
+    }
     const bias = Object.entries(b.koreaBias || {});
     const chips = el('p', 'mb-chips');
     for (const [n, v] of bias.filter(([, v]) => v).sort((x, y) => y[1] - x[1])) { const s = el('span', 'sx-tag ' + (v > 0 ? 'up' : 'down'), `${n} ${v > 0 ? '유리' : '불리'}`); chips.append(s); }
@@ -49,10 +58,10 @@
     more.append(el('p', 'muted small', '미국장'), el('p', '', b.us), table(idx), el('p', 'muted small', '미국 섹터(등락·거래대금 20일 평균 대비)'), table(etf), sect,
       el('p', 'muted small', '금리·환율·원자재'), el('p', '', b.macro), table(mac), el('p', 'muted small', '국내장'), el('p', '', b.korea), table(kr), ...flows,
       list('오늘 지켜볼 것', b.watch), list('조심할 것', b.risks), src);
-    const btn = el('button', 'secondary', open ? '접기' : '자세히');
+    const btn = el('button', 'secondary full', open ? '접기' : '전체 글과 시장 숫자 보기');
     btn.type = 'button';
-    btn.addEventListener('click', () => { open = !open; more.hidden = !open; btn.textContent = open ? '접기' : '자세히'; });
-    body.replaceChildren(head, sum, chips, scoreLine, btn, more);
+    btn.addEventListener('click', () => { open = !open; more.hidden = !open; sum.classList.toggle('clamp', !open); btn.textContent = open ? '접기' : '전체 글과 시장 숫자 보기'; });
+    body.replaceChildren(head, sum, chips, picks, scoreLine, btn, more);
   }
   load();
   setInterval(load, 300e3);

@@ -491,3 +491,15 @@
 .ch-mark.ch-series-0 { border-top-width: 3px; }
 .ch-card { --ch-tertiary: #e07a10; }
 @media (prefers-color-scheme: dark) { .ch-card { --ch-tertiary: #ffb066; } }
+/* 기록이 없을 때 빈 차트 높이를 남기지 않는다 */
+.ch-empty { min-height: 0; padding: 14px 10px; text-align: center; line-height: 1.5; }
+.ch-asset-value { margin-bottom: 6px; font-weight: 400; }
+/* 12/25: 칸을 똑같이 나누고 줄을 맞춘다 */
+.ch-instruments { grid-template-columns: 1fr 1fr; }
+.ch-instruments button { min-height: 54px; padding-block: 6px; }
+.ch-quote { margin: 14px 0 12px; }
+.ch-toolbar { min-height: 52px; margin-top: 4px; }
+.ch-detail { min-height: 0; padding: 10px 13px; }
+.ch-detail-values { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4px 10px; font-size: .82rem; }
+.ch-detail .ch-field { white-space: nowrap; }
+.ch-card .fine { margin-top: 6px; }

@@ -33,50 +33,54 @@
     $('rp-next').disabled = idx <= 0;
     const body = [];
 
-    const facts = el('dl', 'facts');
-    facts.append(fact('계좌 당일', pct(a.today), tone(a.today)), fact('KODEX 200', pct(a.k200), tone(a.k200)),
-      fact('미국 S&P500', pct(a.sp), tone(a.sp)), fact('누적', pct(a.total), tone(a.total)),
-      fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
-    body.push(facts);
-
-    if (r.notes?.length) { const ul = el('ul', 'rp-notes'); r.notes.forEach((n) => ul.append(el('li', '', n))); body.push(ul); }
-
-    body.push(el('h3', 'rp-sub', `주력 체결 ${r.trades.length}건`));
-    if (r.trades.length) r.trades.forEach((t) => body.push(el('p', 'fine', `${t.at} ${t.name} ${t.side === 'buy' ? '매수' : '매도'} ${t.qty}주 · ${won(t.price)}`)));
-    else body.push(el('p', 'fine', '오늘은 비중 조정이 없었어요(목표와 2%p 안쪽).'));
-
-    if (r.side) {
-      body.push(el('h3', 'rp-sub', `단타 모의 주문 ${pct(r.side.ret)} · 체결 ${r.side.fills.length}건`));
-      if (r.side.fills.length) r.side.fills.forEach((f) => body.push(el('p', 'fine', `${f.at} ${NAMES[f.code] || f.code} ${f.side === 'buy' ? '매수' : '매도'} ${f.qty}주 · ${won(f.price)}`)));
-      else body.push(el('p', 'fine', '돌파 신호가 없어 거래하지 않았어요.'));
+    if (window.Devil && Number.isFinite(a.today)) {
+      const m = el('div', 'rp-mood'), d = el('span', 'dv-box'), gap = Number.isFinite(a.k200) ? a.today - a.k200 : null;
+      d.innerHTML = Devil.svg(a.today > 0.002 ? 'happy' : a.today < -0.002 ? 'cry' : 'calm', '이날 마왕 기분');
+      const say = a.today > 0.002 ? '오른 날이야!' : a.today < -0.002 ? '내린 날이야…' : '잔잔한 날이었어.';
+      m.append(d, el('p', '', say + (gap == null ? '' : Math.abs(gap) < 0.0005 ? ' KODEX 200과 거의 같았어.' : ` KODEX 200보다 ${(Math.abs(gap) * 100).toFixed(2)}%p ${gap > 0 ? '앞섰어.' : '뒤졌어.'}`)));
+      body.push(m);
     }
+    const stat = (k, v, c) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', v)); return d; };
+    const stats = el('div', 'fx-stats rp-stats');
+    stats.append(stat('내 계좌 하루', pct(a.today), tone(a.today)), stat('KODEX 200', pct(a.k200), tone(a.k200)), stat('미국 S&P500', pct(a.sp), tone(a.sp)));
+    const facts = el('dl', 'facts');
+    facts.append(fact('누적 수익률', pct(a.total), tone(a.total)), fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
+    body.push(stats, facts);
 
+    const notes = (r.notes || []).filter((n) => !/^계좌 .* vs |^모닝 브리프 업종 예측/.test(n));   // 위 숫자 칸·아래 채점과 같은 말은 빼고
+    if (notes.length) { const ul = el('ul', 'rp-notes'); notes.forEach((n) => ul.append(el('li', '', n))); body.push(ul); }
+
+    // 한 줄 = 왼쪽 설명 · 오른쪽 숫자, 아래 작은 줄(선택)
+    const hm = (t) => (t ? `${t.slice(0, 2)}:${t.slice(2)}` : '');
+    const row = (left, right, rc, sub, code, name) => {
+      const li = el('li', code ? 'tappable' : ''); if (code) { li.dataset.code = code; li.dataset.name = name || ''; }
+      li.append(el('span', 'rp-l', left), el('strong', 'rp-r ' + (rc || ''), right ?? ''));
+      if (sub) li.append(el('span', 'rp-s', sub));
+      return li;
+    };
+    const section = (title, right, rc, items, empty, help) => {
+      const head = el('div', 'rp-head'); const hr = el('span', 'rp-hr'); if (rc != null && typeof right !== 'string') hr.append(el('b', rc, right[0]), ` · ${right[1]}`); else hr.textContent = right || '';
+      head.append(el('h3', 'rp-sub', title), hr);
+      body.push(head);
+      if (help) body.push(el('p', 'rp-help', help));
+      if (items.length) { const ul = el('ul', 'rp-rows'); ul.append(...items); body.push(ul); } else if (empty) body.push(el('p', 'rp-empty', empty));
+    };
+    const fill = (f, nm) => row(`${f.at} ${nm} ${f.side === 'buy' ? '매수' : '매도'}`, `${f.qty}주 · ${won(f.price)}`);
+
+    section('주력 ETF', `체결 ${r.trades.length}건`, '', r.trades.map((t) => fill(t, t.name)), '비중 조정이 없었어요. 주 1회 점검해서 목표와 2%p 넘게 벌어졌을 때만 맞춰요.');
+    if (r.side) section('ETF 단타', [pct(r.side.ret), `체결 ${r.side.fills.length}건`], tone(r.side.ret), r.side.fills.map((f) => fill(f, NAMES[f.code] || f.code)), '이날은 거래가 없었어요.');
     if (r.top5) {
       const t = r.top5;
-      body.push(el('h3', 'rp-sub', `단일종목 top5 모의 주문 ${pct(t.ret)} · 체결 ${t.fills.length}건`));
-      if (t.basis) body.push(el('p', 'fine muted', `고른 근거: ${t.basis}`));
-      for (const p of t.picks) {
-        const e = el('p', 'fine tappable'); e.dataset.code = p.code; e.dataset.name = p.name;
-        e.append(`${p.name} · ${p.state}${p.t ? ` (${p.t.slice(0, 2)}:${p.t.slice(2)}${p.exitT ? `→${p.exitT.slice(0, 2)}:${p.exitT.slice(2)}` : ''})` : ''} `, el('strong', tone(p.r), p.r == null ? '' : pct(p.r)));
-        body.push(e);
-        if (p.alt) body.push(el('p', 'fine muted', `  └ 가상: 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 진입 ${p.alt.rbT ? `${p.alt.rbT.slice(0, 2)}:${p.alt.rbT.slice(2)} ${pct(p.alt.rb)}` : '신호 없음'}`));
-      }
-      if (!t.picks.length) body.push(el('p', 'fine', t.note || '오늘 고른 종목이 없어요.'));
+      section('단일종목 top5', [pct(t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
+        const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
+        const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
+        return row(`${p.name} · ${p.state}${when}`, p.r == null ? '—' : pct(p.r), tone(p.r), alt, p.code, p.name);
+      }), t.note || '오늘 고른 종목이 없어요.', t.basis ? `고른 방식: ${t.basis}` : '');
     }
-
-    if (r.books?.length) {
-      body.push(el('h3', 'rp-sub', '가상 단타 장부 오늘 순위'));
-      r.books.slice(0, 5).forEach((b, i) => {
-        const p = el('p', 'fine');
-        p.append(`${i + 1}. ${b.name} `, el('strong', tone(b.ret), pct(b.ret)), ` · ${b.trades}회`);
-        body.push(p);
-      });
-    }
-
+    if (r.books?.length) section('가상 단타 장부 상위 5', '주문 없음', '', r.books.slice(0, 5).map((b, i) => row(`${i + 1}. ${b.name} · ${b.trades}회`, pct(b.ret), tone(b.ret))), '');
     if (r.brief) {
-      const s = r.brief.score;
-      body.push(el('h3', 'rp-sub', '모닝 브리프 채점'));
-      body.push(el('p', 'fine', `${r.brief.title || ''} — ${s ? (s.calls ? `업종 예측 ${s.hits}/${s.calls} 적중` : '업종 예측 없음') : '채점 대기'}`));
+      const sc = r.brief.score;
+      section('모닝 브리프 채점', sc ? (sc.calls ? `업종 예측 ${sc.hits}/${sc.calls} 적중` : '업종 예측 없음') : '채점 대기', '', [], '', r.brief.title || '');
     }
     $('rp-body').replaceChildren(...body);
   }

@@ -56,7 +56,11 @@
     show(id, Boolean(value));
   }
   function empty(content) {
-    return node('p', 'empty', content);
+    if (!window.Devil) return node('p', 'empty', content);
+    const box = node('div', 'empty dv-empty'), face = node('span', 'dv-box');
+    face.innerHTML = Devil.svg('sleep', '쉬는 마왕');
+    box.append(face, node('span', '', content));
+    return box;
   }
   function fact(label, value, colorValue) {
     const row = node('div');
@@ -340,6 +344,7 @@
     text('status', labels[s.status]);
     $('status').className = `status ${s.status}`;
     text('equity', money(s.equity));
+    window.dispatchEvent(new CustomEvent('ai:equity', { detail: s.equity }));   // 홈 '계좌 구성' 카드(mix.js)
     const profit = s.equity - (s.invested ?? s.initialCash);   // 입금한 돈은 수익이 아니다
     metric('total-profit', profit, signedMoney(profit));
     metric('total-return', s.totalReturn, `(${percent(s.totalReturn, true)})`);
@@ -357,7 +362,7 @@
       const near = finite(s.drawdown) && s.maxDrawdown > 0 && -s.drawdown / s.maxDrawdown >= 0.5;
       const [mood, say] = s.status === 'halted' ? ['worry', '운용이 멈췄어… 위 안내를 확인해 줘.']
         : near ? ['worry', '손실 한도에 가까워졌어. 마왕이 긴장 중…']
-        : !isToday || !finite(dr) ? ['sleep', '오늘 기록은 아직이야. 마왕은 대기 중 zZ']
+        : !isToday || !finite(dr) ? ['sleep', '오늘 장 기록이 쌓이면 일어날게 zZ']
         : dr > 0.003 ? ['happy', s.marketOpen ? '올랐다! 마왕 기분 최고 😈' : '오늘 올라서 마감! 마왕은 만족하고 쉬는 중']
         : dr < -0.003 ? ['cry', s.marketOpen ? '흑흑… 내리는 중. 원칙대로 버티는 중이야' : '오늘은 내려서 마감… 마왕이 울다 잠들었어']
         : [s.marketOpen ? 'calm' : 'sleep', s.marketOpen ? '잔잔한 하루. 마왕이 지켜보는 중' : '장 마감. 마왕은 쉬는 중 zZ'];
@@ -367,7 +372,7 @@
     text('cash', money(s.cash));
     text('target', s.goal && s.goal.period !== 'week' ? `목표 ${goalText(s.goal)} (주 ${compactPercent(s.weekTarget)})` : `목표 ${compactPercent(s.weekTarget)}`);
     const hp = s.goal && backtestData ? G.plan(s.goal, backtestData, s.maxDrawdown) : null;
-    text('goal-home', hp ? `목표 공격성: ${hp.label}${hp.feasible && !hp.enough ? ` · 필요 레버리지 지금의 ${hp.need.lev.toFixed(1)}배` : ''} (설정에서 자세히)` : '');
+    text('goal-home', hp ? `${GOAL_SAY[hp.level]}. 이유는 설정에서 볼 수 있어요.` : '');
     if (!backtestLoaded && !backtestRequest && !busy) setTimeout(loadBacktest, 0);   // 홈에서도 공격성 한 줄을 보이게
     const validWeek = finite(s.weekReturn);
     metric('week-return', s.weekReturn, validWeek ? percent(s.weekReturn, true) : '집계 중');
@@ -376,29 +381,27 @@
     const ratio = validWeek && validTarget ? s.weekReturn / s.weekTarget : 0;
     $('week-progress').value = Math.max(0, Math.min(100, ratio * 100));
     $('week-progress').parentElement.hidden = !validWeek || !validTarget;
-    let description = '주간 수익률을 계산할 데이터가 아직 부족해요.';
+    let description = '이번 주 기록이 쌓이면 계산돼요.';
     if (validWeek && validTarget) {
       description = ratio >= 1
         ? '이번 주 목표 수익률에 도달했어요.'
         : `목표까지 ${((s.weekTarget - s.weekReturn) * 100).toFixed(2)}%p 남았어요.`;
-    } else if (validWeek) description = '이번 주 누적 수익률입니다.';
+    } else if (validWeek) description = '이번 주 들어 지금까지의 수익률이에요.';
     text('week-description', description);
     const bm = s.benchmark;
     text('bench-since', bm ? `${day(bm.since)}부터` : '');
-    if (!bm || !finite(bm.mine)) {
+    if (!bm || ![bm.mine, bm.k200, bm.mix].every(finite)) {
       $('bench-facts').replaceChildren();
-      text('bench-verdict', bm ? '오늘부터 기록을 쌓고 있어요. 내일부터 비교가 보여요.' : '장이 열린 날 기록이 쌓이면 비교가 보여요.');
+      text('bench-verdict', bm ? '기록을 쌓기 시작했어요. 다음 거래일부터 비교가 보여요.' : '장이 열린 날 기록이 쌓이면 비교가 보여요.');
     } else {
       $('bench-facts').replaceChildren(
         fact('내 계좌', percent(bm.mine, true), bm.mine),
-        fact('그냥 KODEX 200', percent(bm.k200, true), bm.k200),
-        fact('반반 (KODEX 200 + 미국 S&P500)', percent(bm.mix, true), bm.mix),
-        ...(finite(bm.policy) && bm.share < 1 ? [fact(`정책 그대로 (주력 ${Math.round(bm.share * 100)}%만 반반)`, percent(bm.policy, true), bm.policy)] : [])
+        fact('KODEX 200만 샀다면', percent(bm.k200, true), bm.k200),
+        fact('한국·미국 반반 샀다면', percent(bm.mix, true), bm.mix)
       );
       const d1 = (bm.mine - bm.k200) * 100, d2 = (bm.mine - bm.mix) * 100;
-      const sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(2)}%p`;
-      const d3 = finite(bm.policy) && bm.share < 1 ? ` 정책 그대로보다 ${sg((bm.mine - bm.policy) * 100)}(단타·실행의 몫).` : '';
-      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${sg(d1)}, 반반보다 ${sg(d2)}.${d3}${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
+      const cmp = (x, end) => Math.abs(x) < 0.005 ? `차이가 없${end === '고' ? '고' : '어요'}` : `${Math.abs(x).toFixed(2)}%p ${x > 0 ? '높' : '낮'}${end}`;
+      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${cmp(d1, '고')}, 반반보다 ${cmp(d2, '아요')}.${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
     }
     message('status-reason', s.status !== 'halted' ? s.statusReason : '');
     text('last-check', stamp(s.lastCheckAt));
@@ -520,25 +523,26 @@
       const value = node('div', 'item-value');
       value.append(node('strong', '', money(item.value)),
         tone(node('span', '', `${signedMoney(item.pnl)} (${percent(item.pnlRate, true)})`), item.pnlRate));
-      article.append(pair(itemName(item), value));
-      const details = node('dl', 'facts compact');
+      const nm = itemName(item), role = window.Sleeves?.[item.code];
+      nm.querySelector('.code').textContent = `${item.code} · ${number.format(item.qty)}주`;
+      if (role) nm.querySelector('strong').append(node('span', `role role-${role}`, role === 'top5' ? 'top5' : '단타'));
+      article.append(pair(nm, value));
+      const details = node('dl', 'hold-grid');
       details.append(
-        fact('보유 수량', `${number.format(item.qty)}주`),
-        fact('평균 매입가 · 현재가', `${money(item.avgPrice)} · ${money(item.price)}`),
-        fact('현재 비중 · 목표 비중', `${percent(item.weight, false, 1)} · ${percent(item.targetWeight, false, 1)}`)
+        fact('평균 매입가', money(item.avgPrice)), fact('현재가', money(item.price)),
+        fact('지금 비중', percent(item.weight, false, 1)), fact('목표 비중', role ? '없음' : percent(item.targetWeight, false, 1))
       );
       article.append(details);
       tappable(article, item);
-      if (finite(item.weight)) {
+      if (finite(item.weight) && !role) {
         const bar = node('div', 'wt-bar'), fill = node('i'), mark = node('b');
         fill.style.width = `${Math.min(100, item.weight * 100).toFixed(1)}%`;
         bar.append(fill);
         if (finite(item.targetWeight)) { mark.style.left = `${Math.min(100, item.targetWeight * 100).toFixed(1)}%`; bar.append(mark); }
         bar.setAttribute('aria-hidden', 'true');
         const gap = finite(item.targetWeight) ? (item.weight - item.targetWeight) * 100 : NaN;
-        article.append(bar, node('p', 'wt-note', finite(gap) ? `목표 대비 ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}%p · 세로선이 목표` : ''));
-      }
-      article.append(node('p', 'pi-hint', '눌러서 상품 설명 보기 ›'));
+        article.append(bar, pair(node('span', 'wt-note', !finite(gap) ? '' : Math.abs(gap) < 0.05 ? '목표 비중과 같아요' : `목표보다 ${Math.abs(gap).toFixed(1)}%p ${gap > 0 ? '높아요' : '낮아요'}`), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
+      } else article.append(pair(node('span', 'wt-note', role ? '장중에 사고파는 종목이라 목표 비중이 없어요' : '비중을 아직 계산하지 못했어요'), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
       return article;
     });
     $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));
@@ -563,11 +567,12 @@
       const article = node('article', 'list-item');
       if (trades) {
         const value = node('div', 'item-value');
-        value.append(sideBadge(item.side), node('strong', '', `${number.format(item.qty)}주 × ${money(item.price)}`));
-        article.append(pair(itemName(item), value));
-        article.append(pair(node('time', '', stamp(item.at)), node('span', '', finite(item.fee) ? `수수료 ${money(item.fee)}` : ''), 'item-meta'));
+        const nm = itemName(item), why = item.reason ? ` · ${String(item.reason).replace('주간 리밸런싱', '주간 비중 조정')}` : '';
+        nm.querySelector('.code').textContent = `${stamp(item.at)}${why}`;
+        value.replaceChildren(node('strong', '', `${number.format(item.qty)}주 × ${money(item.price)}`), node('span', '', finite(item.fee) ? `수수료 ${money(item.fee)}` : ''));
+        nm.querySelector('strong').prepend(sideBadge(item.side));
+        article.append(pair(nm, value));
         tappable(article, item);
-        if (item.reason) article.append(node('p', 'item-note', item.reason));
       } else {
         const level = ['info', 'warn', 'error'].includes(item.level) ? item.level : 'info';
         const label = { info: '안내', warn: '주의', error: '오류' }[level];
@@ -576,7 +581,7 @@
       }
       return article;
     });
-    $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(trades ? '아직 체결된 거래가 없어요.' : '아직 기록된 이벤트가 없어요.')]));
+    $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(trades ? '아직 체결된 거래가 없어요.' : '아직 알림이나 오류 기록이 없어요.')]));
     show('more-history', entries.length > historyLimit);
   }
   function renderGoalPlan() {
@@ -587,7 +592,7 @@
     const p = G.plan({ rate, period: goalPeriod }, backtestData, state.maxDrawdown);
     if (!p) { box.replaceChildren(); return; }
     const pct = (v, d = 1) => percent(v, false, d);
-    const head = node('div', `goal-level lv${p.level}`, `${p.label}`);
+    const head = node('div', `goal-level lv${p.level}`, GOAL_SAY[p.level]);
     const lines = [node('p', 'muted small', `${goalText(p)}${p.period === 'year' ? '' : ` = 연 ${pct(p.annualTarget, 0)}`}${p.period === 'week' ? '' : ` · 주 ${pct(p.weekly, 2)}`}. 지금 주력 전략(백테스트)은 연 ${pct(p.base.annual)}, 최대 낙폭 ${pct(-p.base.mdd)}예요.`)];
     const facts = node('dl', 'facts');
     if (p.feasible) {
@@ -602,15 +607,21 @@
       else lines.push(node('p', 'muted small', `목표를 ${p.name} 1%p 더 올리면 어떤 레버리지로도 기대 성장률이 닿지 않아요.`));
     } else {
       facts.append(fact(`지금 전략의 목표 달성 ${p.name} 비율(추정)`, pct(p.base.hit, 0)));
-      lines.push(node('p', 'muted small', `레버리지를 아무리 올려도 이 전략의 기대 성장률은 연 ${pct(p.ceiling.annual, 0)}(지금의 ${p.ceiling.lev.toFixed(1)}배)가 최대예요. 그 이상 위험을 키우면 변동성 손실 때문에 오히려 줄어들어요.`));
+      lines.push(node('p', 'muted small', `과거 성적으로 추정하면 레버리지를 써도 연 ${pct(p.ceiling.annual, 0)} 정도(지금의 ${p.ceiling.lev.toFixed(1)}배)가 한계예요. 위험을 더 키우면 오히려 수익이 줄어요.`));
     }
-    if (p.past) lines.push(node('p', 'muted small', `과거 백테스트에서 이 목표를 넘긴 ${p.name}: ${pct(p.past.rate, 0)} (${p.past.n}번 중)`));
+    if (p.past) lines.push(node('p', 'muted small', `과거 ${p.past.n}번 중 이 목표를 넘긴 ${p.name}은 ${pct(p.past.rate, 0)}였어요.`));
     if (p.enough) lines.push(node('p', 'muted small', '과거 평균대로면 지금 전략 그대로 닿는 목표예요(매 기간 보장은 아니에요).'));
     if (p.feasible && p.need.wipeout) lines.push(node('p', 'form-error', '이 위험이면 과거 최악의 한 주에 계좌가 0이 될 수 있어요.'));
-    else if (p.overLimit) lines.push(node('p', 'form-error', `추정 낙폭이 손실 한도(${compactPercent(state.maxDrawdown)})를 넘어요. 그 전에 자동 정지돼요.`));
-    lines.push(node('p', 'fine', '주력 전략을 레버리지로 늘렸다고 가정한 근사치예요. 앱은 목표에 맞춰 위험을 자동으로 키우지 않아요.'));
-    box.replaceChildren(head, ...lines.slice(0, 1), facts, ...lines.slice(1));
+    else if (p.overLimit) lines.push(node('p', 'form-error', `추정 낙폭이 손실 한도(${compactPercent(state.maxDrawdown)})를 넘어요. 목표에 닿기 전에 자동 운용이 멈출 수 있어요.`));
+    lines.push(node('p', 'fine', '주력 전략에 레버리지를 쓴다고 가정한 추정이에요. 앱이 목표에 맞춰 위험을 키우지는 않아요.'));
+    const more = node('details', 'fx-more goal-more'); more.open = goalMore;
+    more.addEventListener('toggle', () => { if (more.isConnected) goalMore = more.open; });
+    const warn = lines.filter((l) => l.classList.contains('form-error'));   // 위험 경고는 접지 않는다
+    more.append(node('summary', '', '왜 그런지 자세히'), facts, ...lines.slice(1).filter((l) => !warn.includes(l)));
+    box.replaceChildren(head, lines[0], ...warn, more);
   }
+  const GOAL_SAY = ['지금 전략으로 닿을 만한 목표예요', '지금보다 조금 공격적인 목표예요', '지금보다 많이 공격적인 목표예요', '무리한 목표예요', '지금 전략으로는 닿기 어려운 목표예요'];
+  let goalMore = false;
   function renderSettings() {
     text('current-goal', state.goal ? `현재 ${goalText(state.goal)}` : '');
     if (!goalDirty && state.goal && document.activeElement !== $('goal-input')) {
@@ -665,16 +676,16 @@
     chart(chartBox, data.curve, true);
     const facts = node('dl', 'facts');
     facts.append(
-      fact('연평균 복리 수익률', percent(data.cagr, true), data.cagr),
+      fact('연평균 수익률(복리)', percent(data.cagr, true), data.cagr),
       fact('최대 낙폭', percent(data.maxDrawdown, true), data.maxDrawdown),
       fact('변동성', percent(data.volatility)),
-      fact('주간 평균 수익률', percent(data.avgWeeklyReturn, true), data.avgWeeklyReturn),
-      fact('수익을 낸 주 비율', percent(data.weeksPositive, false, 1)),
-      fact('주 1% 넘은 주 비율', percent(data.weeksAtTarget, false, 1)),
-      fact('최저 주간 수익률', percent(data.worstWeek, true), data.worstWeek)
+      fact('한 주 평균 수익률', percent(data.avgWeeklyReturn, true), data.avgWeeklyReturn),
+      fact('이익이 난 주', percent(data.weeksPositive, false, 1)),
+      fact('1% 넘게 오른 주', percent(data.weeksAtTarget, false, 1)),
+      fact('가장 나빴던 한 주', percent(data.worstWeek, true), data.worstWeek)
     );
     container.replaceChildren(
-      node('p', 'muted small', `${day(data.from)} ~ ${day(data.to)}`),
+      node('p', 'muted small', `${day(data.from)} ~ ${day(data.to)} · 과거 시세로 계산한 결과예요(실제 계좌 아님).`),
       chartBox, facts
     );
     const years = list(data.years);
@@ -688,11 +699,12 @@
     }
     const notes = list(data.notes);
     if (notes.length) {
-      const ul = node('ul', 'notes');
+      const box = node('details', 'years'), ul = node('ul', 'notes');
       for (const note of notes) ul.append(node('li', '', note));
-      container.append(ul);
+      box.append(node('summary', '', '계산 조건과 한계'), ul);
+      container.append(box);
     }
-    container.append(node('p', 'fine', `결과 생성 ${stamp(data.generatedAt)}`));
+    container.append(node('p', 'fine', `과거 결과라 앞으로의 수익을 보장하지 않아요. ${stamp(data.generatedAt)} 계산`));
   }
   function selectTab(next, scroll = true) {
     if (twoPane() && next === left) left = tab;

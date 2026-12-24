@@ -4,11 +4,11 @@ window.PRODUCTS = {
   '069500': { name: 'KODEX 200', what: '삼성자산운용 ETF. 코스피200(국내 대표 대형주 200종목)을 그대로 따라가요. 삼성전자·SK하이닉스 비중이 커요.',
     risk: '코스피200 대형주 흐름을 따라가요. 반도체 경기 영향이 커요.',
     tax: '국내 주식형이라 사고팔아 생긴 차익은 세금이 없어요(분배금은 15.4%).',
-    role: '주력의 국내 몫(목표 약 20%).' },
+    role: '주력 몫 안에서 약 20%를 차지하는 국내 부분.' },
   '360750': { name: 'TIGER 미국S&P500', what: '미래에셋자산운용 ETF. 미국 대표 500개 기업(S&P500)에 원화로 투자해요. 애플·마이크로소프트·엔비디아 비중이 커요.',
     risk: '환헤지를 안 해서 달러가 오르면 이득, 내리면 손해가 더해져요. 미국장이 밤에 움직여 다음 날 아침 가격에 반영돼요.',
     tax: '국내 상장 해외주식형이라 차익에 배당소득세 15.4%(실제 차익과 과표기준가 상승분 중 작은 쪽). 분배금도 과세되고, 외국에서 낸 세금은 공제돼요(일반 계좌 기준).',
-    role: '주력의 미국 몫(목표 약 79%).' },
+    role: '주력 몫 안에서 약 79%를 차지하는 미국 부분.' },
   '143850': { name: 'TIGER 미국S&P500선물(H)', what: '미래에셋자산운용 ETF. S&P500 선물을 따라가고, (H)는 환헤지라 환율 영향을 거의 받지 않아요.',
     risk: '선물을 분기마다(3·6·9·12월) 갈아타서 지수와 조금씩 차이가 나요(손해일 때도 이득일 때도 있어요).',
     tax: '차익에 배당소득세 15.4%(실제 차익과 과표기준가 상승분 중 작은 쪽). 분배금도 과세(일반 계좌 기준).',
@@ -45,6 +45,7 @@ window.PRODUCTS = {
 // 종목이 보이는 곳 어디서든(data-code가 붙은 줄) 누르면 설명 시트를 띄운다
 (() => {
   let sheet;
+  const ETF = /^(KODEX|TIGER|ACE|RISE|KBSTAR|SOL|HANARO|KOSEF|KIWOOM|ARIRANG|PLUS|TIMEFOLIO|WON|1Q)\b/i;
   function open(code, name) {
     const p = window.PRODUCTS[code];
     if (!sheet) {
@@ -53,10 +54,15 @@ window.PRODUCTS = {
       document.body.append(sheet);
     }
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const rows = p ? [['어떤 상품', p.what], ['주의할 점', p.risk], ['세금', p.tax], ['이 앱에서', p.role]] : [['어떤 상품', '국내 상장 ETF예요. 이 종목의 자세한 설명은 아직 준비 중이에요.']];
+    const rows = p ? [['어떤 상품', p.what], ['주의할 점', p.risk], ['세금', p.tax], ['이 앱에서', p.role]] : ETF.test(name || '') ? [['어떤 상품', '국내 상장 ETF예요. 이 종목의 자세한 설명은 아직 준비 중이에요.']]
+      : !(window.Sleeves?.[code] === 'top5' || window.PickWhy?.[code]) ? [['어떤 상품', '이 종목의 자세한 설명은 아직 준비 중이에요.']]
+      : [['어떤 상품', '한 회사의 주식이에요(국내 상장). 여러 종목을 담은 ETF와 달리 그 회사 소식에 따라 크게 움직여요.'],
+        ...(window.PickWhy?.[code] ? [[`모닝 브리프가 고른 이유 (${window.PickWhy.day})`, window.PickWhy[code]]] : []),
+        ['세금', '팔 때 증권거래세가 붙어요. 소액주주는 장내 매매 차익에 양도세가 없어요(배당은 15.4%).'],
+        ['이 앱에서', '단일종목 top5가 오전에만 짧게 사고파는 종목이에요.']];
     sheet.innerHTML = `<div class="pi-card"><div class="pi-head"><div><strong>${esc(p?.name || name || code)}</strong><span>${esc(code)}</span></div><button type="button" class="pi-close" aria-label="닫기">✕</button></div>`
       + rows.map(([k, v]) => `<p class="pi-line"><b>${k}</b>${esc(v)}</p>`).join('')
-      + '<p class="pi-note">정보용 요약이에요. 정확한 내용은 운용사 투자설명서를 확인하세요.</p></div>';
+      + '<p class="pi-note">참고용 요약이에요. 투자 전에는 공시나 투자설명서를 확인하세요.</p></div>';
     if (!sheet.open) sheet.showModal();
   }
   document.addEventListener('click', (e) => {

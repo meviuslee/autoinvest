@@ -234,9 +234,35 @@
   const current = () => data?.books.find(b => b.id === selected);
   const visible = () => active && document.visibilityState === 'visible' && !root.hidden;
 
+  // 하위 탭: top5 / 단타 계좌 / 전략 실험(가상). 한 화면에 다 쌓으면 7화면 분량이라 나눈다.
+  const VIEWS = [['top5', 'top5', '매일 5종목 · 계좌 50%'], ['acct', '단타 계좌', 'ETF 단타 · 계좌 10%'], ['lab', '전략 실험', '가상 장부 · 주문 없음']];
+  let view = localStorage.getItem('dt-view') || 'top5';
+  if (!VIEWS.some(v => v[0] === view)) view = 'top5';
+  const switcher = el('div', 'dt-views');
+  switcher.setAttribute('role', 'tablist');
+  const intro = el('p', 'dt-view-intro');
+  function applyView() {
+    for (const b of switcher.children) b.setAttribute('aria-selected', String(b.dataset.view === view));
+    focusCard?.classList.toggle('dt-off', view !== 'top5');
+    account?.classList.toggle('dt-off', view !== 'acct');
+    for (const n of [heading, chartCard, books, disclaimer]) n.classList.toggle('dt-off', view !== 'lab');
+    intro.textContent = {
+      top5: '그날 오를 만한 종목 5개를 업종 상관없이 골라요. 09:10~09:30에 사고, 11:00까지 모두 팔아요.',
+      acct: '가상 장부의 시가 범위 돌파 전략을 한투 모의계좌에서 실제 주문으로 따라 해요. 가상과 실제 체결의 차이도 함께 봐요.',
+      lab: '여러 단타 전략을 주문 없이 가상으로 돌려 성적을 비교해요. 좋은 전략만 나중에 모의계좌로 올려요.'
+    }[view];
+    if (view === 'lab') scheduleDraw?.();
+  }
+  for (const [id, label, sub] of VIEWS) {
+    const b = el('button', 'dt-view', el('span', '', label), el('small', '', sub));
+    b.type = 'button'; b.dataset.view = id; b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => { view = id; localStorage.setItem('dt-view', id); applyView(); });
+    switcher.append(b);
+  }
   function mount() {
     if (heading.parentNode !== root) {
-      root.replaceChildren(...[focusCard, account].filter(Boolean), heading, chartCard, books, disclaimer);
+      root.replaceChildren(switcher, intro, ...[focusCard, account].filter(Boolean), heading, chartCard, books, disclaimer);
+      applyView();
     }
   }
 
@@ -275,13 +301,10 @@
   function renderHeading() {
     const state = marketState();
     const badge = el('span', `status ${state === '장중' ? 'running' : 'tag'}`, state);
-    const line = el('div', 'section-head dt-title-row',
-      el('h1', '', '단타', el('span', 'paper dt-paper', '가상 장부')),
-      badge);
-    const meta = el('div', 'dt-sync',
-      el('span', '', !data ? '장부 연결 중' : data.day ? `${data.day} · ${timestamp(data.updatedAt)} 갱신` : '오늘 장부는 장이 열리면 시작해요'),
+    const meta = el('div', 'dt-sync', badge,
+      el('span', '', !data ? '장부 연결 중' : data.day ? `${data.day} · ${timestamp(data.updatedAt)} 갱신` : '장이 열리면 오늘 기록을 시작해요'),
       button('새로고침', 'dt-refresh', refresh));
-    heading.replaceChildren(line, meta);
+    heading.replaceChildren(meta);
     if (bookError) heading.append(statusNote(bookError));
     if (data?.error) heading.append(statusNote(String(data.error)));
     if (data?.day && data.day !== kst().day) {
@@ -297,8 +320,13 @@
     const body = el('div', 'dt-detail');
 
     if (book.desc) body.append(el('p', 'dt-desc', book.desc));
+    if (book.test) {
+      const t = book.test;
+      body.append(el('p', 'dt-test-line', `과거 시험 ${t.from || '—'} ~ ${t.to || '—'} · 하루 평균 `, el('b', tone(t.perDay), pct(t.perDay)),
+        ` · 승률 ${pct(t.winRate, false)} · 최대낙폭 `, el('b', tone(t.maxDD), pct(t.maxDD))));
+    }
 
-    const jump = button('이 전략 차트 보기 ↓', 'dt-jump', () => {
+    const jump = button('위 차트에서 보기 ↑', 'dt-jump', () => {
       chooseBook(book);
       chartCard.scrollIntoView({ block: 'start', behavior: 'auto' });
     });
@@ -357,33 +385,20 @@
     const details = el('details', `card dt-book${isSelected ? ' dt-selected' : ''}`);
     details.open = expanded.has(book.id);
 
-    const summary = el('summary', 'dt-summary',
-      el('span', 'dt-row dt-book-title',
+    const idle = !pos && !trades.length;
+    const t = book.test;
+    const summary = el('summary', `dt-summary dt-compact${idle ? ' dt-idle' : ''}`,
+      el('span', 'dt-c1',
         el('strong', 'dt-name', book.name),
-        el('span', 'dt-book-badges',
-          isSelected ? el('span', 'dt-current', '차트') : null,
-          el('span', 'dt-chevron', '⌄'))),
-      el('span', 'dt-row dt-result',
-        el('span', 'dt-pnl-label', '오늘 손익'),
-        el('strong', `dt-pnl ${tone(pnl)}`, money(pnl)),
-        el('span', `dt-return ${tone(ret)}`, pct(ret))),
-      el('span', 'dt-position',
-        el('span', 'dt-holding', pos ? `${name(pos.code)} · ${num(pos.qty)}주` : '현금'),
-        pos ? el('span', `dt-floating ${tone(unrealized)}`, `평가 ${money(unrealized)}`) : null),
-      el('span', 'dt-row dt-stats',
-        el('span', '', `오늘 ${trades.length}회`),
-        el('span', '', '누적 ', el('strong', tone(cumulative), pct(cumulative)))),
-      today.halted ? el('span', 'dt-halted', '하루 손실 한도 도달 · 매매 중지') : null);
-
-    if (book.test) {
-      const t = book.test;
-      summary.append(el('span', 'dt-test',
-        el('span', 'dt-test-period', `과거 시험 · ${t.from || '—'} ~ ${t.to || '—'}`),
-        el('span', 'dt-test-values',
-          el('span', '', '일평균 ', el('b', tone(t.perDay), pct(t.perDay))),
-          el('span', '', `승률 ${pct(t.winRate, false)}`),
-          el('span', '', '최대낙폭 ', el('b', tone(t.maxDD), pct(t.maxDD))))));
-    }
+        isSelected ? el('span', 'dt-current', '차트') : null,
+        el('strong', `dt-c-ret ${tone(ret)}`, idle ? '오늘 거래 없음' : pct(ret)),
+        el('span', 'dt-chevron')),
+      el('span', 'dt-c2',
+        pos ? el('span', 'dt-c-hold', `${name(pos.code)} ${num(pos.qty)}주 보유 · 평가 `, el('b', tone(unrealized), money(unrealized)))
+          : el('span', '', idle ? '현금 대기' : `오늘 ${trades.length}회 · ${money(pnl)}`),
+        el('span', '', '누적 ', el('b', tone(cumulative), pct(cumulative))),
+        t ? el('span', '', '과거 하루 평균 ', el('b', tone(t.perDay), pct(t.perDay))) : null),
+      today.halted ? el('span', 'dt-halted', '하루 손실 한도 도달 · 오늘 매매 중지') : null);
 
     summary.addEventListener('click', event => {
       event.preventDefault();
@@ -407,7 +422,10 @@
       return;
     }
     const items = data.books.map(bookCard);
-    books.replaceChildren(...(items.length ? items : [el('p', 'empty', '등록된 전략이 없어요.')]));
+    const live = data.books.filter(b => b.today?.pos || b.today?.trades?.length).length;
+    const head = el('div', 'dt-books-head', el('h2', '', '전략별 오늘 성적', window.Help?.button('books')), el('span', 'tag', `${data.books.length}개 중 ${live}개 거래`));
+    const help = el('p', 'dt-books-help', '누르면 자세한 기록이 펼쳐지고, 위 차트에 그 전략이 표시돼요.');
+    books.replaceChildren(...(items.length ? [head, help, ...items] : [el('p', 'empty', '등록된 전략이 없어요.')]));
   }
 
   function toggleOverlay(key) {
@@ -471,7 +489,7 @@
     select.addEventListener('change', () => chooseBook(data.books.find(b => b.id === select.value)));
 
     chartHead.replaceChildren(
-      el('div', 'section-head dt-chart-title', el('h2', '', '1분봉'), select),
+      el('div', 'section-head dt-chart-title', el('h2', '', '1분봉', window.Help?.button('dtchart')), select),
       el('div', 'dt-row dt-instrument',
         el('strong', '', name(code) || '종목 없음'),
         el('span', 'dt-muted', code)));

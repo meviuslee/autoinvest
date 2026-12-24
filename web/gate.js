@@ -24,10 +24,10 @@
       $('gate-facts').hidden = true;
       return;
     }
-    state.textContent = g.block ? '차단 · 현금' : g.top || g.weak ? '주의 · 보유' : '정상 · 보유';
+    state.textContent = g.block ? '위험 · 현금' : g.top || g.weak ? '주의 · 보유' : '양호 · 보유';
     state.className = 'tag ' + (g.block ? 'loss' : g.top || g.weak ? '' : 'gain');
-    const reasons = [g.weak && '시장 폭 약세', g.top && '천장 위험(분배일·50일선 아래)', g.ftd && '바닥 확인 신호 있음'].filter(Boolean);
-    $('gate-note').textContent = `${md(g.day)} 마감 기준. ${reasons.length ? reasons.join(' · ') : '특이 신호 없음'}. 차단이면 KODEX 200 대신 현금을 드는 가상 장부예요(실제 주문 안 함).`;
+    const reasons = [g.weak && '오르는 종목이 적음', g.top && '고점 신호(분배일이 많음)', g.ftd && '바닥 확인 신호'].filter(Boolean);
+    $('gate-note').textContent = `${md(g.day)} 마감 기준. ${reasons.length ? reasons.join(' · ') : '특이 신호 없음'}. '위험'이면 KODEX 200 대신 현금을 든다고 치고 계산해요. 주문은 내지 않아요.`;
     $('gate-facts').hidden = false;
     $('gate-breadth').textContent = g.breadth == null ? '—' : `${g.breadth} (${g.count}종목)`;
     $('gate-dist').textContent = `${g.dist}일 / 25일${g.below50 ? ' · 50일선 아래' : ''}`;

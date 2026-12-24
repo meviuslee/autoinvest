@@ -16,10 +16,10 @@
   }
   function cell(text, cls) { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; }
   function render(v) {
-    if (!v.books?.length) { box.hidden = false; document.getElementById('cl-note').textContent = v.error ? `준비 중: ${v.error}` : '장 마감 뒤 처음 계산해요.'; return; }
+    if (!v.books?.length) { box.hidden = false; document.getElementById('cl-note').textContent = v.error ? `준비 중: ${v.error}` : '장 마감 뒤 처음 계산해요.'; document.getElementById('cl-rows').replaceChildren(); return; }
     box.hidden = false;
     const b0 = v.books[0].back;
-    document.getElementById('cl-note').textContent = `${md(v.day)} 마감까지 반영 · 백테스트 ${md(b0.since)}부터 · 실시간 장부 ${md(v.start)}부터. 모두 국내 49.5% + 미국 49.5%, 비용·세금 포함.`;
+    document.getElementById('cl-note').textContent = `${md(v.day)} 마감 기준이에요. 과거는 ${md(b0.since)}부터, 실시간은 ${md(v.start)}부터 계산했고 비용과 세금을 뺐어요.`;
     const body = document.getElementById('cl-rows');
     body.replaceChildren(...v.books.map((b) => {
       const tr = document.createElement('tr');
