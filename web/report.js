@@ -51,6 +51,18 @@
       else body.push(el('p', 'fine', '돌파 신호가 없어 거래하지 않았어요.'));
     }
 
+    if (r.top5) {
+      const t = r.top5;
+      body.push(el('h3', 'rp-sub', `단일종목 top5 모의 주문 ${pct(t.ret)} · 체결 ${t.fills.length}건`));
+      if (t.basis) body.push(el('p', 'fine muted', `고른 근거: ${t.basis}`));
+      for (const p of t.picks) {
+        const e = el('p', 'fine tappable'); e.dataset.code = p.code; e.dataset.name = p.name;
+        e.append(`${p.name} · ${p.state}${p.t ? ` (${p.t.slice(0, 2)}:${p.t.slice(2)}${p.exitT ? `→${p.exitT.slice(0, 2)}:${p.exitT.slice(2)}` : ''})` : ''} `, el('strong', tone(p.r), p.r == null ? '' : pct(p.r)));
+        body.push(e);
+      }
+      if (!t.picks.length) body.push(el('p', 'fine', t.note || '오늘 고른 종목이 없어요.'));
+    }
+
     if (r.books?.length) {
       body.push(el('h3', 'rp-sub', '가상 단타 장부 오늘 순위'));
       r.books.slice(0, 5).forEach((b, i) => {
