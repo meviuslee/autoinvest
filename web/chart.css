@@ -484,3 +484,10 @@
 .chart-dot.ch-series-1, .chart-dot.ch-series-2 { fill: currentColor; }
 .ch-card { --ch-secondary: #0f8a7e; }
 @media (prefers-color-scheme: dark) { .ch-card { --ch-secondary: #4fd1c0; } }
+
+/* 12/24c: 비교 선은 점선 대신 색으로 구분(점선은 폰에서 잘 안 보임) */
+.ch-series.ch-series-1, .ch-series.ch-series-2 { stroke-dasharray: none; }
+.ch-mark.ch-series-1, .ch-mark.ch-series-2 { border-top-style: solid; border-top-width: 3px; }
+.ch-mark.ch-series-0 { border-top-width: 3px; }
+.ch-card { --ch-tertiary: #e07a10; }
+@media (prefers-color-scheme: dark) { .ch-card { --ch-tertiary: #ffb066; } }

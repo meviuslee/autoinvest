@@ -69,6 +69,8 @@
     if (v.off) { box.hidden = true; return; }
     box.hidden = false;
     const rows = series(v);
+    const tr = rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null;
+    if (window.Devil && $('da-face')) $('da-face').innerHTML = Devil.svg(!Number.isFinite(tr) ? 'sleep' : tr > 0.002 ? 'happy' : tr < -0.002 ? 'cry' : 'calm', '단타 오늘 기분');
     $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적', pct(v.ret), tone(v.ret)], ['오늘', pct(rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(v.drawdown), v.drawdown < 0 ? 'loss' : '']]
       .map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; }));
     $('da-chart').replaceChildren(rows.length ? chart(rows) : el('p', 'muted small', '장이 한 번 끝나면 그래프가 생겨요.'));

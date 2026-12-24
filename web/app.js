@@ -353,6 +353,17 @@
     const dAmt = finite(dr) ? Math.round(prev.equity * dr) : NaN;   // 직전 거래일 평가금액 기준: 오늘 입금분은 손익에 섞지 않는다
     metric('today-profit', dAmt, signedMoney(dAmt));
     metric('today-return', dr, finite(dr) ? `(${percent(dr, true)})` : '');
+    if (window.Devil) {
+      const near = finite(s.drawdown) && s.maxDrawdown > 0 && -s.drawdown / s.maxDrawdown >= 0.5;
+      const [mood, say] = s.status === 'halted' ? ['worry', '운용이 멈췄어… 위 안내를 확인해 줘.']
+        : near ? ['worry', '손실 한도에 가까워졌어. 마왕이 긴장 중…']
+        : !isToday || !finite(dr) ? ['sleep', '오늘 기록은 아직이야. 마왕은 대기 중 zZ']
+        : dr > 0.003 ? ['happy', s.marketOpen ? '올랐다! 마왕 기분 최고 😈' : '오늘 올라서 마감! 마왕은 만족하고 쉬는 중']
+        : dr < -0.003 ? ['cry', s.marketOpen ? '흑흑… 내리는 중. 원칙대로 버티는 중이야' : '오늘은 내려서 마감… 마왕이 울다 잠들었어']
+        : [s.marketOpen ? 'calm' : 'sleep', s.marketOpen ? '잔잔한 하루. 마왕이 지켜보는 중' : '장 마감. 마왕은 쉬는 중 zZ'];
+      if ($('mascot-face').dataset.mood !== mood) { $('mascot-face').innerHTML = Devil.svg(mood); $('mascot-face').dataset.mood = mood; }
+      message('mascot-say', say);
+    }
     text('cash', money(s.cash));
     text('target', s.goal && s.goal.period !== 'week' ? `목표 ${goalText(s.goal)} (주 ${compactPercent(s.weekTarget)})` : `목표 ${compactPercent(s.weekTarget)}`);
     const hp = s.goal && backtestData ? G.plan(s.goal, backtestData, s.maxDrawdown) : null;

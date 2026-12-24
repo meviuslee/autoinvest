@@ -3556,9 +3556,9 @@ const num = (v, what) => {
 };
 
 class Kis {
-  constructor({ appKey, appSecret, account, token = null }, { host = HOST, gapMs = 1100, retryMs = 1000, onToken = () => {} } = {}) {
-    Object.assign(this, { appKey, appSecret, account, token, host, gapMs, retryMs, onToken });
-    this.last = 0;
+  constructor({ appKey, appSecret, account, token = null }, { host = HOST, gapMs = 1100, retryMs = 1000, cacheMs = 4000, onToken = () => {} } = {}) {
+    Object.assign(this, { appKey, appSecret, account, token, host, gapMs, retryMs, cacheMs, onToken });
+    this.last = 0; this.cache = new Map();
     this.q = Promise.resolve();
   }
   // 모의투자는 호출 제한이 낮아 간격을 둔다.
@@ -3622,8 +3622,20 @@ class Kis {
     await this.login();
     return (await this.#request(path, { method: 'POST', headers: this.#headers(trId, ''), body: JSON.stringify(body) }, guard)).body;
   }
+  // 주력 엔진과 단타 주문기가 같은 분에 잔고·주문을 각각 읽으므로 몇 초간 결과를 나눠 쓴다(호출 수 절반).
+  // 주문·취소를 보내면 바로 비운다. 실패한 조회는 남기지 않는다. 받은 쪽이 고쳐도 서로 영향 없게 복사해서 준다.
+  #cached(key, fn) {
+    const hit = this.cache.get(key), now = Date.now();
+    if (!hit || now - hit.at > this.cacheMs) {
+      if (this.cache.size > 20) this.cache.clear();   // 날짜별 주문 키가 쌓이지 않게
+      const p = fn(); this.cache.set(key, { at: now, p });
+      p.catch(() => { if (this.cache.get(key)?.p === p) this.cache.delete(key); });
+      return p.then((v) => JSON.parse(JSON.stringify(v)));
+    }
+    return hit.p.then((v) => JSON.parse(JSON.stringify(v)));
+  }
   get #acct() { return { CANO: this.account.slice(0, 8), ACNT_PRDT_CD: this.account.slice(8) }; }
-  async price(code) {
+  async price(code) {   // 지정가 계산에 쓰이므로 캐시하지 않는다
     const { body } = await this.#get('/uapi/domestic-stock/v1/quotations/inquire-price', 'FHKST01010100',
       { FID_COND_MRKT_DIV_CODE: 'J', FID_INPUT_ISCD: code });
     return num(body.output?.stck_prpr, '현재가');
@@ -3649,7 +3661,8 @@ class Kis {
       .map((r) => ({ t: r.stck_cntg_hour.slice(0, 4), o: num(r.stck_oprc, '시가'), h: num(r.stck_hgpr, '고가'),
         l: num(r.stck_lwpr, '저가'), c: num(r.stck_prpr, '종가'), v: num(r.cntg_vol, '거래량') })).reverse();
   }
-  async balance() {
+  balance() { return this.#cached('bal', () => this.#balance()); }
+  async #balance() {
     const { body, more } = await this.#get('/uapi/domestic-stock/v1/trading/inquire-balance', 'VTTC8434R', {
       ...this.#acct, AFHR_FLPR_YN: 'N', OFL_YN: '', INQR_DVSN: '02',
       UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N', PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: '' });
@@ -3662,7 +3675,8 @@ class Kis {
     };
   }
   // 하루치 주문 내역. day: YYYY-MM-DD
-  async orders(day) {
+  orders(day) { return this.#cached(`o${day}`, () => this.#orders(day)); }
+  async #orders(day) {
     const d = day.replace(/-/g, ''), out = [];
     let fk = '', nk = '', cont = '';
     for (let page = 0; page < 10; page++) {
@@ -3683,12 +3697,15 @@ class Kis {
   // 지정가 주문. 자동 재시도하지 않는다(중복 주문 방지). guard는 전송 직전에 다시 확인한다.
   async order({ side, code, qty, price }, guard) {
     if (!Number.isInteger(qty) || qty <= 0 || !Number.isInteger(price) || price <= 0) throw definite('잘못된 주문');
+    this.cache.clear();
     const body = await this.#post('/uapi/domestic-stock/v1/trading/order-cash', side === 'sell' ? 'VTTC0011U' : 'VTTC0012U', {
       ...this.#acct, PDNO: code, ORD_DVSN: '00', ORD_QTY: String(qty), ORD_UNPR: String(price), EXCG_ID_DVSN_CD: 'KRX', SLL_TYPE: side === 'sell' ? '01' : '', CNDT_PRIC: '' }, guard);
+    this.cache.clear();
     if (!body.output?.ODNO) throw new Error('주문번호를 받지 못했습니다.');
     return plainId(body.output.ODNO);
   }
   cancel(o) {
+    this.cache.clear();
     return this.#post('/uapi/domestic-stock/v1/trading/order-rvsecncl', 'VTTC0013U', {
       ...this.#acct, KRX_FWDG_ORD_ORGNO: o.branch, ORGN_ODNO: o.rawId, ORD_DVSN: '00', RVSE_CNCL_DVSN_CD: '02', ORD_QTY: '0', ORD_UNPR: '0', QTY_ALL_ORD_YN: 'Y', EXCG_ID_DVSN_CD: 'KRX' });
   }
