@@ -1578,3 +1578,24 @@ button, input, select {
 .da-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .da-qty { grid-area: qty; font-size: .82rem; color: var(--muted, #888); font-variant-numeric: tabular-nums; }
 .da-pnl { grid-area: pnl; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ───────── 12/24 코덱스 교차 점검 다듬기 ───────── */
+/* 작은 글씨 키우기(시인성) */
+.fine { font-size: .82rem; }
+@media (max-width: 420px) { .bottom-nav button { font-size: .76rem; } }
+.da-axis { font-size: 11px; font-weight: 500; }
+/* 상태 태그: 손익 색과 분리 */
+.tag.paused { color: var(--warning); background: var(--warning-soft); }
+.tag.halted { color: var(--danger); background: var(--danger-soft); }
+/* 터치 영역 44px 이상 */
+.rp-nav .text-button { min-width: 44px; min-height: 44px; }
+.principles summary { min-height: 44px; }
+/* 알림 스위치: 전역 input(48px)과 겹치지 않게 */
+.al-row { min-height: 48px; cursor: pointer; }
+.al-row input { min-height: 0; width: 44px; height: 26px; padding: 0; border: 0; }
+/* 긴 종목명이 숫자를 밀어내지 않게 */
+.item-name { min-width: 0; overflow-wrap: anywhere; }
+.facts dt { min-width: 0; }
+/* 다크 모드 0% 기준선 */
+@media (prefers-color-scheme: dark) { .da-zero { stroke: #817690; stroke-width: 1.25; } }
+.tag.running { color: var(--accent); background: var(--accent-soft); }

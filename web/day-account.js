@@ -23,7 +23,7 @@
 
   // 막대 = 하루 수익률, 선 = 누적
   function chart(rows) {
-    const W = 320, H = 150, P = { l: 34, r: 6, t: 10, b: 18 };
+    const W = 320, H = 160, P = { l: 48, r: 6, t: 12, b: 22 };
     const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'da-svg', role: 'img', 'aria-label': `단타 모의계좌 하루 수익률 ${rows.length}일` });
     if (!rows.length) return s;
     const rs = rows.map((x) => x.r || 0), cum = rows.map((x) => x.nav - 1);
@@ -37,7 +37,7 @@
       s.append(svg('rect', { x: x(i) + bw * 0.15, width: Math.max(1, bw * 0.7), y: Math.min(y(0), y(d.r)), height: Math.max(1, Math.abs(y(d.r) - y(0))), class: d.r >= 0 ? 'da-up' : 'da-down' }));
     });
     s.append(svg('path', { d: cum.map((v, i) => `${i ? 'L' : 'M'}${(x(i) + bw / 2).toFixed(1)} ${y(v).toFixed(1)}`).join(''), class: 'da-cum' }));
-    for (const i of [0, rows.length - 1]) { const t = svg('text', { x: x(i) + bw / 2, y: H - 4, 'text-anchor': i ? 'end' : 'start', class: 'da-axis' }); t.textContent = rows[i].day.slice(5); s.append(t); }
+    for (const i of [0, rows.length - 1]) { const t = svg('text', { x: x(i) + bw / 2, y: H - 4, 'text-anchor': i ? 'end' : 'start', class: 'da-axis' }); t.textContent = rows[i].day.slice(5).replace('-', '.'); s.append(t); }
     return s;
   }
 
@@ -54,7 +54,7 @@
     }
     let day = null, ul = null;
     for (const f of fills) {
-      if (f.day !== day) { day = f.day; list.append(el('h3', 'da-day', day)); ul = el('ul', 'da-list'); list.append(ul); }
+      if (f.day !== day) { day = f.day; list.append(el('h3', 'da-day', day.replaceAll('-', '.'))); ul = el('ul', 'da-list'); list.append(ul); }
       const li = el('li');
       const side = el('span', 'da-side ' + (f.side === 'buy' ? 'gain' : 'loss'), f.side === 'buy' ? '매수' : '매도');
       const p = sellPnl.get(f);
@@ -69,7 +69,7 @@
     if (v.off) { box.hidden = true; return; }
     box.hidden = false;
     const rows = series(v);
-    $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적', pct(v.ret), tone(v.ret)], ['오늘', pct(rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(v.drawdown)]]
+    $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적', pct(v.ret), tone(v.ret)], ['오늘', pct(rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(v.drawdown), v.drawdown < 0 ? 'loss' : '']]
       .map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; }));
     $('da-chart').replaceChildren(rows.length ? chart(rows) : el('p', 'muted small', '장이 한 번 끝나면 그래프가 생겨요.'));
     $('da-trades').replaceChildren(trades(v.fills || []));
@@ -77,8 +77,16 @@
 
   async function load() {
     if (document.hidden) return;
-    try { const r = await fetch('/api/day-exec', { cache: 'no-store', headers: { Accept: 'application/json' } }); if (!r.ok) { box.hidden = true; return; } render(await r.json()); }
-    catch { /* 다음 차례에 */ }
+    const err = $('da-error');
+    try {
+      const r = await fetch('/api/day-exec', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (r.status === 404) { box.hidden = true; return; }   // 이 기능이 없는 서버(PC)
+      if (!r.ok) throw new Error(r.status);
+      render(await r.json()); err.hidden = true;
+    } catch {   // 조회 실패와 '기록 없음'을 구분해 보여 준다
+      box.hidden = false; err.hidden = false;
+      err.textContent = $('da-sum').childElementCount ? '갱신하지 못했어요. 마지막으로 받은 내용을 보여 줘요.' : '단타 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해요.';
+    }
   }
   load();
   setInterval(load, 30e3);

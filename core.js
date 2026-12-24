@@ -544,11 +544,13 @@ class DayExecutor {
 
     // 2) 보낸 주문이 내역에 보일 때까지, 미체결이 있으면 새 주문을 내지 않는다
     s.intents = s.intents.filter((i) => now - i.at < UNKNOWN_MS && !orders.some((o) => i.id ? o.id === i.id
-      : o.code === i.code && o.side === i.side && o.qty === i.qty && Date.parse(o.at) >= i.at - 60e3));
+      : o.code === i.code && o.side === i.side && o.qty === i.qty && Date.parse(o.at) >= i.at - 60e3 && !(i.known || []).includes(o.id)));   // 보내기 전에 이미 있던 주문과는 잇지 않는다
     const stopped = () => !!this.s.halted || !!this.engine?.s?.liquidate || this.s.paused || (this.engine?.s?.status && this.engine.s.status !== 'running') || (this.engine?.s?.breaches || 0) > 0;
     const open = orders.filter((o) => o.open);
-    for (const o of trading ? open : []) {
-      if (o.side === 'buy' && stopped()) { /* 정지: 매수 미체결은 바로 취소 */ }
+    for (const o of open) {
+      if (!trading && o.side === 'sell') continue;   // 15:19 뒤 매도는 종가 단일가로 체결되게 두고, 남은 매수만 취소
+      if (!trading) { /* 매수 마감 뒤 남은 매수는 취소 */ }
+      else if (o.side === 'buy' && stopped()) { /* 정지: 매수 미체결은 바로 취소 */ }
       else if (now - Date.parse(o.at) < STALE_MS && (o.side === 'sell' || o.code === want?.code)) continue;
       try { await this.broker.cancel(o); } catch (e) { console.error('단타 취소:', e.message); }
     }
@@ -623,12 +625,12 @@ class DayExecutor {
       if (o.side === 'buy' && s.count.n >= MAX_ORDERS) { this.error = '오늘 단타 매수 주문 수 한도에 닿았습니다.'; return; }
       if (o.side === 'sell' && (s.count.sells || 0) >= MAX_SELLS) { this.error = '오늘 단타 매도 주문 수 한도에 닿았습니다.'; return; }
       if (o.side === 'buy') s.count.n++; else s.count.sells = (s.count.sells || 0) + 1;
-      const intent = { id: null, at: now, code: o.code, side: o.side, qty: o.qty };
+      const intent = { id: null, at: now, code: o.code, side: o.side, qty: o.qty, known: orders.map((x) => x.id) };
       s.intents.push(intent);
       this.save(s);   // 보내기 전에 기록(저장 실패면 주문하지 않음)
       // 보내기 직전에 다시 확인: 그 사이 긴급정지·손실 정지가 눌렸으면 매수는 보내지 않는다
-      // 한도 대기·재시도로 매수 마감(BUY_TO)을 넘기면 사지 않는다
-      try { intent.id = await this.broker.order(o, () => o.side === 'sell' || (!stopped() && M.minuteKst(this.now()) <= BUY_TO)); } catch (e) {
+      // 한도 대기·재시도로 매수 마감(BUY_TO)이나 신호 5분(LATE_MIN)을 넘기면 사지 않는다
+      try { intent.id = await this.broker.order(o, () => o.side === 'sell' || (!stopped() && M.minuteKst(this.now()) <= BUY_TO && (!want?.t || M.minuteKst(this.now()) - mins(want.t) <= LATE_MIN))); } catch (e) {
         if (!e.definite) throw e;
         s.intents = s.intents.filter((x) => x !== intent); this.error = `단타 주문 거절: ${e.message}`;
         // 초당 한도로만 막힌 주문은 하루 주문 수에 세지 않는다(다른 거절은 세서, 같은 거절이 끝없이 반복되지 않게)
@@ -3413,7 +3415,7 @@ class KisEngine extends Engine {
       f.seen[o.id] = { q: o.filled, amt };
       moved = true;
     }
-    const base = () => Object.assign(f, { cash: bal.cash, qty: qtyNow, dq: {}, pend: 0, tol: 100, taxed: false });
+    const base = () => Object.assign(f, { cash: bal.cash, qty: qtyNow, dq: {}, pend: 0, tol: 100, taxed: false, peakNav: s.peakNav ?? null });
     if (f.cash === null || !f.qty) { base(); f.quiet = 0; return; }
     f.quiet = moved ? 0 : f.quiet + 1;
     if (f.quiet < 2) return;
@@ -3428,6 +3430,9 @@ class KisEngine extends Engine {
     const s = this.s, before = this.equity() - amount, units = s.units || s.initialCash;
     s.units = before > 0 ? units + amount / (before / units) : 0;
     if (!(s.units > 0)) { s.units = Math.max(1, this.equity()); s.peakNav = this.nav(); }   // 전액 출금 뒤 입금: 새 출발
+    // 입금이 판정되기 전 점검들에서 기준가 고점이 부풀었을 수 있다 → 마지막 기준 시점 고점으로 되돌린다(가짜 손실 한도 방지)
+    else if (s.flow?.peakNav != null) s.peakNav = Math.max(s.flow.peakNav, this.nav());
+    s.breaches = 0;
     (s.flows ||= []).push({ date: today, at: M.isoKst(this.now()), amount });
     s.lastWeek = null;   // 입금은 이번 점검에 바로 나눠 산다
     this.log('info', `${amount > 0 ? '입금' : '출금'} ${Math.abs(amount).toLocaleString('ko-KR')}원을 확인했습니다. 수익률에서는 빼고, 주력·단타·현금에 나눠 넣습니다.`);
@@ -3520,7 +3525,7 @@ class KisEngine extends Engine {
       // await 사이에 사용자 조작이 this.s를 바꿀 수 있어 매번 다시 찾는다
       const intent = () => this.s.intents.find((i) => i.key === key);
       try {
-        const id = await this.broker.order({ side: o.side, code: o.code, qty: o.qty, price: o.price }, () => this.wants() === want);
+        const id = await this.broker.order({ side: o.side, code: o.code, qty: o.qty, price: o.price }, () => this.wants() === want && M.minuteKst(this.now()) <= CLOSE);   // 대기·재시도로 주문 시간을 넘기면 안 보냄
         intent().id = id;
         this.log('info', `${nameOf(o.code)} ${o.qty}주 ${o.side === 'buy' ? '매수' : '매도'} 주문`);
       } catch (e) {
@@ -3593,6 +3598,10 @@ class Kis {
   // 토큰은 1분에 한 번만 발급되므로 만료 10분 전까지 다시 쓴다.
   async login() {
     if (this.token && this.token.expires - 6e5 > Date.now()) return;
+    // 주력·단타가 동시에 불러도 발급은 한 번만
+    return (this.logging ||= this.#issue().finally(() => { this.logging = null; }));
+  }
+  async #issue() {
     const { body } = await this.#request('/oauth2/tokenP', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ grant_type: 'client_credentials', appkey: this.appKey, appsecret: this.appSecret }),
@@ -5429,10 +5438,12 @@ async function loop() {
   const now = Date.now(), m = M.minuteKst(now), w = M.weekday(M.dayKst(now));
   const active = w >= 1 && w <= 5 && m >= 9 * 60 && m <= 15 * 60 + 45;
   // 단타 장부가 그날 지난 자료를 처음 읽기 전에 채워 둔다
-  if (!bootstrapped) { bootstrapped = true; try { await bootstrapMinutes(); } catch (e) { console.error(e); } }
+  // 분봉 첫 수집은 단타 쪽만 기다린다(주력 점검은 먼저 돈다)
+  const boot = bootstrapped ? null : (bootstrapped = true, bootstrapMinutes().catch((e) => console.error(e)));
+  if (active && nextEngineAt - now > 60e3) nextEngineAt = 0;   // 장외 간격으로 잡힌 예약은 장이 열리면 바로 당긴다
   const jobs = [];
   // 장부(신호) 갱신이 실패해도 단타 주문 관리·청산은 계속(새 매수만 막음)
-  if (daylab) jobs.push((async () => { let fresh = false; try { await daylab.tick(); fresh = true; } catch (e) { console.error('단타 장부:', e.message); } await dayExec?.tick({ fresh }); })());
+  if (daylab) jobs.push((async () => { await boot; let fresh = false; try { await daylab.tick(); fresh = true; } catch (e) { console.error('단타 장부:', e.message); } await dayExec?.tick({ fresh }); })());
   if (lab) jobs.push(Promise.resolve().then(() => lab.tick()));
   if (coreLab) jobs.push(coreLab.tick());
   if (sectorLab) jobs.push(sectorLab.tick());
@@ -5463,7 +5474,7 @@ function dailyReport(now) {
   if (w < 1 || w > 5 || M.minuteKst(now) < 16 * 60 || engine.s?.marketDate !== day) return;
   const list = readJson(F.reports) || [];
   if (list[0]?.day === day) return;
-  const r = buildReport({ day, at: M.isoKst(now), core: engine.view(), dayExec: dayExec?.view(), daylab: daylab?.view(),
+  const r = buildReport({ day, at: M.isoKst(now), core: engine.view(), dayExec: dayExec && { ...dayExec.view(), fills: dayExec.s.fills }, daylab: daylab?.view(),
     brief: sectorLab?.s.brief, briefScore: (sectorLab?.s.briefScores || []).at(-1) });
   writeJson(F.reports, [r, ...list].slice(0, 60));
   const a = r.account;

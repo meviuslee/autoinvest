@@ -101,6 +101,44 @@
       </article>
 
       <article class="card">
+        <div class="section-head"><h2>자동 운용</h2><span class="tag">국내 상장 ETF</span></div>
+        <p id="status-reason" class="notice" hidden></p>
+        <dl class="facts">
+          <div><dt>최근 운용 확인</dt><dd id="last-check"></dd></div>
+          <div><dt>다음 비중 조정</dt><dd id="rebalance"></dd></div>
+          <div><dt>고점 대비 하락률</dt><dd id="drawdown"></dd></div>
+          <div><dt>손실 한도</dt><dd id="limit-home"></dd></div>
+        </dl>
+        <button type="button" id="toggle-run" class="secondary full"></button>
+        <p id="control-help" class="fine"></p>
+      </article>
+
+      <article class="card">
+        <div class="section-head chart-head">
+          <h2>자산 추이</h2>
+          <div class="segments" id="periods" aria-label="조회 기간">
+            <button type="button" data-period="30" aria-pressed="false">1개월</button>
+            <button type="button" data-period="90" aria-pressed="false">3개월</button>
+            <button type="button" data-period="all" aria-pressed="true">전체</button>
+          </div>
+        </div>
+        <div id="equity-chart" class="chart"></div>
+      </article>
+
+      <article class="card" id="rp-card" hidden>
+        <div class="section-head"><h2>매매 리포트</h2>
+          <div class="rp-nav"><button type="button" id="rp-prev" class="text-button" aria-label="이전 날">‹</button><span id="rp-day" class="tag"></span><button type="button" id="rp-next" class="text-button" aria-label="다음 날">›</button></div>
+        </div>
+        <div id="rp-body"></div>
+      </article>
+
+      <article class="card" id="mb-card" hidden>
+        <div class="section-head"><h2>모닝 브리프 <span class="muted small">평일 7:30 · 정보용</span></h2></div>
+        <p id="mb-note" class="muted small"></p>
+        <div id="mb-body"></div>
+      </article>
+
+      <article class="card">
         <div class="section-head">
           <h2>이번 주 수익률</h2>
           <span id="target" class="target"></span>
@@ -115,63 +153,14 @@
       </article>
 
       <article class="card">
-        <div class="section-head"><h2>그냥 들고 있었다면</h2><span id="bench-since" class="target"></span></div>
+        <div class="section-head"><h2>그냥 들고 있었다면 <span class="muted small">시장과 비교</span></h2><span id="bench-since" class="target"></span></div>
         <dl id="bench-facts" class="facts"></dl>
         <p id="bench-verdict" class="muted small"></p>
-        <p class="fine">내 계좌는 입출금을 뺀 전체(주력·단타·현금) 수익률이에요. 비교 대상은 같은 날부터 그냥 사서 들고 있었을 때의 가격 변화(분배금 제외)예요. 앱이 이 둘보다 낫지 않으면 값을 못 하는 거예요.</p>
-      </article>
-
-      <details class="card principles">
-        <summary><h2>투자마왕 원칙</h2></summary>
-        <ol>
-          <li><strong>수익의 원천은 시장이다.</strong> 한국·미국 지수에 싸게, 끊김 없이 올라탄다.</li>
-          <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
-          <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
-          <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 폭락 때 리밸런싱, 손실 한도에서 정지.</li>
-          <li><strong>새 아이디어는 증명될 때까지 작게.</strong> 검증 전에는 실험 칸(15%)에서만.</li>
-        </ol>
-      </details>
-
-      <article class="card">
-        <div class="section-head chart-head">
-          <h2>자산 추이</h2>
-          <div class="segments" id="periods" aria-label="조회 기간">
-            <button type="button" data-period="30" aria-pressed="false">1개월</button>
-            <button type="button" data-period="90" aria-pressed="false">3개월</button>
-            <button type="button" data-period="all" aria-pressed="true">전체</button>
-          </div>
-        </div>
-        <div id="equity-chart" class="chart"></div>
-      </article>
-
-      <article class="card" id="mb-card" hidden>
-        <div class="section-head"><h2>모닝 브리프 <span class="muted small">평일 7:30 · 정보용</span></h2></div>
-        <p id="mb-note" class="muted small"></p>
-        <div id="mb-body"></div>
-      </article>
-
-      <article class="card">
-        <div class="section-head"><h2>자동 운용</h2><span class="tag">국내 ETF</span></div>
-        <p id="status-reason" class="notice" hidden></p>
-        <dl class="facts">
-          <div><dt>최근 운용 확인</dt><dd id="last-check"></dd></div>
-          <div><dt>다음 리밸런싱</dt><dd id="rebalance"></dd></div>
-          <div><dt>고점 대비 하락률</dt><dd id="drawdown"></dd></div>
-          <div><dt>손실 한도</dt><dd id="limit-home"></dd></div>
-        </dl>
-        <button type="button" id="toggle-run" class="secondary full"></button>
-        <p id="control-help" class="fine"></p>
-      </article>
-
-      <article class="card" id="rp-card" hidden>
-        <div class="section-head"><h2>매매 리포트</h2>
-          <div class="rp-nav"><button type="button" id="rp-prev" class="text-button" aria-label="이전 날">‹</button><span id="rp-day" class="tag"></span><button type="button" id="rp-next" class="text-button" aria-label="다음 날">›</button></div>
-        </div>
-        <div id="rp-body"></div>
+        <p class="fine">내 계좌는 입출금을 뺀 전체(주력·단타·현금) 수익률이에요. 비교 대상은 같은 날부터 그냥 사서 들고 있었을 때의 가격 변화(분배금 제외)예요.</p>
       </article>
 
       <article class="card" id="dx-card" hidden>
-        <div class="section-head"><h2>단타 모의 주문 <span class="muted small">c-orb</span></h2><span id="dx-state" class="tag"></span></div>
+        <div class="section-head"><h2>단타 자동매매 <span class="muted small">모의계좌</span></h2><span id="dx-state" class="tag"></span></div>
         <p id="dx-note" class="muted small"></p>
         <dl class="facts">
           <div><dt>단타 몫</dt><dd id="dx-value"></dd></div>
@@ -181,6 +170,7 @@
         </dl>
         <p id="dx-last" class="fine"></p>
         <button type="button" id="dx-btn" class="secondary"></button>
+        <p id="dx-error" class="form-error" role="alert" hidden>처리됐는지 확인하지 못했어요. 잠시 뒤 상태를 다시 봐 주세요.</p>
       </article>
       <article class="card" id="cl-card" hidden>
         <div class="section-head"><h2>주력 후보 비교 <span class="muted small">매일 갱신</span></h2></div>
@@ -201,7 +191,7 @@
         <div id="sx-news"></div>
       </article>
       <article class="card" id="gate-card" hidden>
-        <div class="section-head"><h2>시장 게이트 <span class="muted small">드라이런</span></h2><span id="gate-state" class="tag"></span></div>
+        <div class="section-head"><h2>시장 게이트 <span class="muted small">가상 분석 · 주문 안 함</span></h2><span id="gate-state" class="tag"></span></div>
         <p id="gate-note" class="muted small"></p>
         <dl class="facts" id="gate-facts" hidden>
           <div><dt>시장 폭</dt><dd id="gate-breadth"></dd></div>
@@ -211,6 +201,17 @@
         </dl>
         <p id="gate-since" class="fine"></p>
       </article>
+    
+      <details class="card principles">
+        <summary><h2>투자마왕 원칙</h2></summary>
+        <ol>
+          <li><strong>수익의 원천은 시장이다.</strong> 한국·미국 지수에 싸게, 끊김 없이 올라탄다.</li>
+          <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
+          <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
+          <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 폭락 때 리밸런싱, 손실 한도에서 정지.</li>
+          <li><strong>새 아이디어는 증명될 때까지 작게.</strong> 검증 전에는 실험 칸(15%)에서만.</li>
+        </ol>
+      </details>
     </section>
 
     <section id="chart" class="panel" aria-label="차트" hidden></section>
@@ -221,6 +222,7 @@
       <article class="card" id="da-card" hidden>
         <div class="section-head"><h2>단타 모의계좌 <span class="muted small">한투 모의 · 실제 체결</span></h2></div>
         <dl class="facts" id="da-sum"></dl>
+        <p id="da-error" class="notice warning" role="status" hidden></p>
         <div id="da-chart" class="da-chart"></div>
         <p class="fine">막대는 하루 수익률, 선은 누적 수익률이에요.</p>
         <div class="section-head"><h3>거래 기록 <span class="muted small">최근 50건 · 매도 손익은 수수료 전</span></h3></div>

@@ -61,7 +61,7 @@
     // 세 가지를 따로 판정: 지금 전략으로 충분한가 / 레버리지로 닿을 수 있는가(얼마나) / 손실 한도를 넘는가
     out.enough = g1 >= n * Math.log1p(goal.rate);
     out.level = out.enough ? 0 : L === null ? 4 : L <= 1.5 ? 1 : L <= 2.5 ? 2 : 3;
-    out.label = ['지금 전략으로 충분', '공격적', '매우 공격적', '극단적', '현실적으로 불가능'][out.level];
+    out.label = ['지금 전략으로 충분', '공격적', '매우 공격적', '극단적', '지금 전략 범위 밖'][out.level];
     out.overLimit = !!out.need && maxDrawdown > 0 && -out.need.mdd > maxDrawdown;
     return out;
   }

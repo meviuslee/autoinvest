@@ -51,7 +51,7 @@
     tone($(id), value);
   }
   function message(id, value) {
-    text(id, value || '');
+    if ($(id).textContent !== (value || '')) text(id, value || '');   // 같은 문구를 10초마다 다시 쓰면 화면 읽기 프로그램이 반복해서 읽는다
     show(id, Boolean(value));
   }
   function empty(content) {

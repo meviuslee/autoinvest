@@ -20,7 +20,14 @@
     const body = JSON.stringify({ action });
     const headers = { Accept: 'application/json', 'Content-Type': 'application/json', 'X-AutoInvest': '1' };
     if (PHONE) headers['x-autoinvest-body'] = encodeURIComponent(body);
-    try { const r = await fetch('/api/day-exec', { method: 'POST', headers, body: PHONE ? undefined : body, cache: 'no-store' }); if (r.ok) render(await r.json()); } catch { /* 무시 */ }
+    const btn = $('dx-btn'); if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '처리 중…';
+    try {
+      const r = await fetch('/api/day-exec', { method: 'POST', headers, body: PHONE ? undefined : body, cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      $('dx-error').hidden = true; render(await r.json());
+    } catch { $('dx-error').hidden = false; load(); }
+    finally { btn.disabled = false; }
   }
   function render(v) {
     if (v.off) { box.hidden = true; return; }
@@ -28,14 +35,14 @@
     const st = $('dx-state');
     const stopped = v.halted || v.paused;
     st.textContent = v.halted ? '멈춤' : v.paused ? '일시정지' : v.held.length ? '보유 중' : '대기';
-    st.className = 'tag ' + (v.halted ? 'loss' : v.held.length ? 'gain' : '');
+    st.className = 'tag ' + (v.halted ? 'halted' : v.paused ? 'paused' : v.held.length ? 'running' : '');   // 상태 색은 손익 색(빨강·파랑)과 따로
     const h = v.held[0];
     $('dx-note').textContent = v.halted || (v.error ? `최근 오류: ${v.error}` :
-      `c-orb 장부가 사면 모의계좌에서 같이 사고, 장부가 팔면 같이 팔아요. 계좌의 ${Math.round(v.share * 100)}% 몫, 고점 대비 -${Math.round(v.stop * 100)}%면 멈춰요.`);
+      `단타 전략(c-orb)이 사고팔 때 모의계좌에서 같이 사고팔아요. 계좌의 ${Math.round(v.share * 100)}%를 쓰고, 고점에서 ${Math.round(v.stop * 100)}% 빠지면 멈춰요.`);
     $('dx-value').textContent = v.start ? `${won(v.value)} (${pct(v.ret)})` : '첫 장중 점검 때 시작';
     $('dx-today').textContent = v.today ? pct((v.today.end - (v.today.in || 0)) / v.today.start - 1) : '—';
     $('dx-hold').textContent = h ? `${NAMES[h.code] || h.code} ${h.qty}주` : '없음';
-    $('dx-dd').textContent = pct(v.drawdown);
+    $('dx-dd').textContent = pct(v.drawdown); $('dx-dd').className = v.drawdown < 0 ? 'loss' : '';
     const f = v.fills[0];
     $('dx-last').textContent = f ? `최근 체결 ${f.day.slice(5)} ${f.at.slice(11, 16)} ${NAMES[f.code] || f.code} ${f.side === 'buy' ? '매수' : '매도'} ${f.qty}주 · ${won(f.price)}` : '아직 체결 없음';
     const btn = $('dx-btn');
