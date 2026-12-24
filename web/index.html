@@ -26,6 +26,7 @@
   <script src="/report.js" defer></script>
   <script src="/alerts.js" defer></script>
   <script src="/day-account.js" defer></script>
+  <script src="/focus.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
@@ -234,6 +235,16 @@
     <section id="lab" class="panel" aria-label="비교" hidden></section>
 
     <section id="daytrade" class="panel" aria-label="단타" hidden>
+      <article class="card" id="fx-card" hidden>
+        <div class="section-head"><h2>산업 top5 모의계좌 <span class="muted small">브리프 유망 업종 대형주</span></h2></div>
+        <p id="fx-why" class="da-why" hidden></p>
+        <dl class="facts" id="fx-sum"></dl>
+        <p id="fx-error" class="notice warning" role="status" hidden></p>
+        <div id="fx-today"></div>
+        <p class="fine">규칙(시작 전 고정): 09:10~09:30에 시가·평균가 위로 오르는 종목만 사고, +3% 익절 · −2% 손절 · 11:00에 모두 팔아요. 내리는 종목은 사지 않아요.</p>
+        <div class="section-head"><h3>지난 기록 <span class="muted small">최근 10일 · 가상 기준가 · 수수료 전</span></h3></div>
+        <div id="fx-past"></div>
+      </article>
       <article class="card" id="da-card" hidden>
         <div class="section-head"><h2>단타 모의계좌 <span class="muted small">한투 모의 · 실제 체결</span></h2><span id="da-face" class="da-face"></span></div>
         <p id="da-why" class="da-why" hidden></p>

@@ -848,3 +848,9 @@
 /* 12/24 가상 장부 카드도 촘촘하게 */
 .dt-book .dt-position { padding: 6px 12px; min-height: 0; margin: 6px 0; }
 .dt-book .dt-row { margin-top: 4px; margin-bottom: 4px; }
+
+/* 산업 top5 카드 */
+.fx-list li{display:grid;grid-template-columns:1fr auto 4.5em;gap:8px;align-items:center}
+.fx-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-state{font-size:.82rem}
+.fx-r{text-align:right;font-variant-numeric:tabular-nums}
