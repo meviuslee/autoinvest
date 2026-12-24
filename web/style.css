@@ -1599,3 +1599,16 @@ button, input, select {
 /* 다크 모드 0% 기준선 */
 @media (prefers-color-scheme: dark) { .da-zero { stroke: #817690; stroke-width: 1.25; } }
 .tag.running { color: var(--accent); background: var(--accent-soft); }
+
+/* 12/24b 시인성: 오늘 손익·점검 지연·손실 한도 막대·비중 막대 */
+#updated.stale { color: #c25e00; font-weight: 700; }
+.dd-meter { height: 8px; margin: 4px 0 2px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.dd-meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); }
+.dd-meter i.warn { background: #d98a00; } .dd-meter i.danger { background: #d0342c; }
+.wt-bar { position: relative; height: 8px; margin: 10px 0 4px; border-radius: 99px; background: var(--line); }
+.wt-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); opacity: .75; }
+.wt-bar b { position: absolute; top: -4px; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
+.wt-note { margin: 0; color: var(--muted); font-size: .8rem; }
+.item-value span { white-space: nowrap; }
+.facts dd, .equity, .return-row strong { font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) { #updated.stale { color: #ffb066; } }

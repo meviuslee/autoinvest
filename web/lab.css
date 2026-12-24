@@ -1,5 +1,5 @@
-#lab { --lb1: #d9622b; --lb2: #7a4fc0; --lb3: #2368cb; --lb4: #b0166e; --lb5: #7b6a00; }
-@media (prefers-color-scheme: dark) { #lab { --lb1: #ff9d6b; --lb2: #c1a3ff; --lb3: #77adff; --lb4: #ff8ac6; --lb5: #e0cc5a; } }
+#lab { --lb1: #d9622b; --lb2: #0f8a7e; --lb3: #2368cb; --lb4: #b0166e; --lb5: #7b6a00; }
+@media (prefers-color-scheme: dark) { #lab { --lb1: #ff9d6b; --lb2: #4fd1c0; --lb3: #77adff; --lb4: #ff8ac6; --lb5: #e0cc5a; } }
 #lab h3 { margin: 18px 0 4px; font-size: .88rem; }
 .lb-c0 { color: var(--accent); } .lb-c1 { color: var(--lb1); } .lb-c2 { color: var(--lb2); }
 .lb-c3 { color: var(--lb3); } .lb-c4 { color: var(--lb4); } .lb-c5 { color: var(--lb5); }

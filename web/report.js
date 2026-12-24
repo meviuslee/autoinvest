@@ -34,7 +34,7 @@
     const body = [];
 
     const facts = el('dl', 'facts');
-    facts.append(fact('계좌 오늘', pct(a.today), tone(a.today)), fact('KODEX 200', pct(a.k200), tone(a.k200)),
+    facts.append(fact('계좌 당일', pct(a.today), tone(a.today)), fact('KODEX 200', pct(a.k200), tone(a.k200)),
       fact('미국 S&P500', pct(a.sp), tone(a.sp)), fact('누적', pct(a.total), tone(a.total)),
       fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
     body.push(facts);

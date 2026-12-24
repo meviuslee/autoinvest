@@ -4,10 +4,11 @@
   const $ = id => document.getElementById(id);
   const PHONE = location.host === 'appassets.androidplatform.net';
   const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
-  const dateTime = new Intl.DateTimeFormat('ko-KR', {
+  const dateParts = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
+  const dateTime = { format: d => { const p = Object.fromEntries(dateParts.formatToParts(d).map(x => [x.type, x.value])); return `${p.month}.${p.day} ${p.hour}:${p.minute}`; } };
   const clock = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit',
     second: '2-digit', hourCycle: 'h23'
@@ -321,7 +322,9 @@
     const s = state;
     text('market', s.marketOpen ? '장 운영 중' : '장 마감');
     $('market').classList.toggle('open', Boolean(s.marketOpen));
-    text('updated', `${stamp(s.updatedAt, clock)} 기준`);
+    const lag = s.marketOpen && s.lastCheckAt ? (Date.now() - Date.parse(s.lastCheckAt)) / 60e3 : 0;
+    text('updated', `${stamp(s.updatedAt, clock)} 기준${lag >= 5 ? ` · 엔진 점검 ${Math.floor(lag)}분 멈춤` : ''}`);
+    $('updated').classList.toggle('stale', lag >= 5);
     const alerts = [];
     if (s.status === 'halted') alerts.push(`운용 정지 · ${s.statusReason || '정지 사유를 확인해 주세요.'}`);
     if (s.lastError) alerts.push(`최근 오류 · ${s.lastError}`);
@@ -341,6 +344,15 @@
     metric('total-profit', profit, signedMoney(profit));
     metric('total-return', s.totalReturn, `(${percent(s.totalReturn, true)})`);
     text('invested', money(s.equity - s.cash));
+    // 오늘 손익: 자산 기록의 직전 거래일 대비. nav가 있으면 입금 효과를 뺀 비율을 쓴다
+    const hist = list(s.equityHistory), last = hist.at(-1), prev = hist.at(-2);
+    const todayKey = String(s.updatedAt || '').slice(0, 10);
+    const dr = last && prev ? (last.nav && prev.nav ? last.nav / prev.nav - 1 : last.equity / prev.equity - 1) : NaN;
+    const isToday = last && last.date === todayKey;
+    text('today-label', !last || isToday ? '오늘 손익' : `${Number(last.date.slice(5, 7))}.${Number(last.date.slice(8))} 손익`);
+    const dAmt = finite(dr) ? Math.round(prev.equity * dr) : NaN;   // 직전 거래일 평가금액 기준: 오늘 입금분은 손익에 섞지 않는다
+    metric('today-profit', dAmt, signedMoney(dAmt));
+    metric('today-return', dr, finite(dr) ? `(${percent(dr, true)})` : '');
     text('cash', money(s.cash));
     text('target', s.goal && s.goal.period !== 'week' ? `목표 ${goalText(s.goal)} (주 ${compactPercent(s.weekTarget)})` : `목표 ${compactPercent(s.weekTarget)}`);
     const hp = s.goal && backtestData ? G.plan(s.goal, backtestData, s.maxDrawdown) : null;
@@ -382,6 +394,11 @@
     text('rebalance', s.nextRebalance ? day(s.nextRebalance) : '미정');
     metric('drawdown', s.drawdown, percent(s.drawdown, true));
     text('limit-home', compactPercent(s.maxDrawdown));
+    const used = finite(s.drawdown) && s.maxDrawdown > 0 ? Math.min(1, Math.abs(s.drawdown) / s.maxDrawdown) : 0;
+    $('dd-fill').style.width = `${(used * 100).toFixed(1)}%`;
+    $('dd-fill').className = used >= 0.75 ? 'danger' : used >= 0.5 ? 'warn' : '';
+    const room = (s.maxDrawdown + s.drawdown) * 100;
+    text('dd-room', finite(room) && s.maxDrawdown > 0 ? (room >= 0 ? `손실 한도까지 ${room.toFixed(2)}%p 남았어요.` : `손실 한도를 ${(-room).toFixed(2)}%p 넘었어요.`) : '');
     text('toggle-run', s.status === 'running' ? '운용 일시정지' : '자동 운용 재개');
     text('control-help', s.status === 'running'
       ? '일시정지하면 보유 종목은 유지하고 새 주문을 멈춰요.'
@@ -495,6 +512,15 @@
         fact('현재 비중 · 목표 비중', `${percent(item.weight, false, 1)} · ${percent(item.targetWeight, false, 1)}`)
       );
       article.append(details);
+      if (finite(item.weight)) {
+        const bar = node('div', 'wt-bar'), fill = node('i'), mark = node('b');
+        fill.style.width = `${Math.min(100, item.weight * 100).toFixed(1)}%`;
+        bar.append(fill);
+        if (finite(item.targetWeight)) { mark.style.left = `${Math.min(100, item.targetWeight * 100).toFixed(1)}%`; bar.append(mark); }
+        bar.setAttribute('aria-hidden', 'true');
+        const gap = finite(item.targetWeight) ? (item.weight - item.targetWeight) * 100 : NaN;
+        article.append(bar, node('p', 'wt-note', finite(gap) ? `목표 대비 ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}%p · 세로선이 목표` : ''));
+      }
       return article;
     });
     $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));

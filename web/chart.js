@@ -490,7 +490,8 @@
     const last = points.length - 1;
     const indexes = last === 0 ? [0] : [0, last];
     if (last > 2 && bounds.right - bounds.left >= 205) {
-      indexes.splice(1, 0, Math.floor(last / 2));
+      const mid = Math.floor(last / 2), at = x(mid);
+      if (at - bounds.left >= 60 && bounds.right - at >= 60) indexes.splice(1, 0, mid);   // 시간축이라 가운데 점이 끝에 붙으면 글자가 겹친다
     }
     const years = points[0].date.slice(0, 4) !== points[last].date.slice(0, 4);
     for (const index of indexes) {

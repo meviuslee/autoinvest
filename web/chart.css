@@ -478,3 +478,9 @@
   gap: 2px;
   min-height: 61px;
 }
+
+/* 12/24: .chart-line의 accent가 비교 선 색을 덮어 세 선이 다 보라색이던 문제 */
+.chart-line.ch-series { stroke: currentColor; }
+.chart-dot.ch-series-1, .chart-dot.ch-series-2 { fill: currentColor; }
+.ch-card { --ch-secondary: #0f8a7e; }
+@media (prefers-color-scheme: dark) { .ch-card { --ch-secondary: #4fd1c0; } }

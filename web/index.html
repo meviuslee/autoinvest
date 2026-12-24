@@ -90,6 +90,11 @@
         </div>
         <div id="equity" class="equity"></div>
         <div class="return-row">
+          <span id="today-label">오늘 손익</span>
+          <strong id="today-profit"></strong>
+          <strong id="today-return"></strong>
+        </div>
+        <div class="return-row">
           <span>누적 손익</span>
           <strong id="total-profit"></strong>
           <strong id="total-return"></strong>
@@ -109,6 +114,8 @@
           <div><dt>고점 대비 하락률</dt><dd id="drawdown"></dd></div>
           <div><dt>손실 한도</dt><dd id="limit-home"></dd></div>
         </dl>
+        <div class="dd-meter" aria-hidden="true"><i id="dd-fill"></i></div>
+        <p id="dd-room" class="fine"></p>
         <button type="button" id="toggle-run" class="secondary full"></button>
         <p id="control-help" class="fine"></p>
       </article>
