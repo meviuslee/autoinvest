@@ -505,16 +505,10 @@
   function sideBadge(side) {
     return node('span', `side ${side === 'buy' ? 'buy' : 'sell'}`, side === 'buy' ? '매수' : '매도');
   }
-  const openInfo = new Set();   // 10초마다 다시 그려도 펼친 설명은 유지
-  function productInfo(code) {
-    const p = (window.PRODUCTS || {})[code];
-    const box = node('div', 'pi-box');
-    if (!p) { box.append(node('p', 'pi-line', '이 종목 설명은 아직 없어요.')); return box; }
-    for (const [label, text] of [['어떤 상품', p.what], ['주의할 점', p.risk], ['세금', p.tax], ['이 앱에서', p.role]]) {
-      const row = node('p', 'pi-line'); row.append(node('b', '', label), document.createTextNode(text)); box.append(row);
-    }
-    box.append(node('p', 'pi-note', '정보용 요약이에요. 정확한 내용은 운용사 투자설명서를 확인하세요.'));
-    return box;
+  function tappable(el, item) {   // products.js가 data-code를 보고 설명 시트를 띄운다
+    if (!item || !item.code) return;
+    el.dataset.code = item.code; el.dataset.name = item.name || '';
+    el.classList.add('tappable'); el.setAttribute('role', 'button'); el.tabIndex = 0;
   }
   function renderHoldings() {
     const holdings = list(state.holdings);
@@ -534,9 +528,7 @@
         fact('현재 비중 · 목표 비중', `${percent(item.weight, false, 1)} · ${percent(item.targetWeight, false, 1)}`)
       );
       article.append(details);
-      const more = node('button', 'pi-toggle', openInfo.has(item.code) ? '상품 설명 접기 ▴' : '상품 설명 보기 ▾');
-      more.type = 'button'; more.setAttribute('aria-expanded', String(openInfo.has(item.code)));
-      more.addEventListener('click', () => { openInfo.has(item.code) ? openInfo.delete(item.code) : openInfo.add(item.code); renderHoldings(); });
+      tappable(article, item);
       if (finite(item.weight)) {
         const bar = node('div', 'wt-bar'), fill = node('i'), mark = node('b');
         fill.style.width = `${Math.min(100, item.weight * 100).toFixed(1)}%`;
@@ -546,8 +538,7 @@
         const gap = finite(item.targetWeight) ? (item.weight - item.targetWeight) * 100 : NaN;
         article.append(bar, node('p', 'wt-note', finite(gap) ? `목표 대비 ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}%p · 세로선이 목표` : ''));
       }
-      article.append(more);
-      if (openInfo.has(item.code)) article.append(productInfo(item.code));
+      article.append(node('p', 'pi-hint', '눌러서 상품 설명 보기 ›'));
       return article;
     });
     $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));
@@ -556,6 +547,7 @@
       const value = node('div', 'item-value');
       value.append(sideBadge(item.side), node('strong', '', `${number.format(item.qty)}주`));
       article.append(pair(itemName(item), value));
+      tappable(article, item);
       if (item.reason) article.append(node('p', 'item-note', item.reason));
       return article;
     });
@@ -574,6 +566,7 @@
         value.append(sideBadge(item.side), node('strong', '', `${number.format(item.qty)}주 × ${money(item.price)}`));
         article.append(pair(itemName(item), value));
         article.append(pair(node('time', '', stamp(item.at)), node('span', '', finite(item.fee) ? `수수료 ${money(item.fee)}` : ''), 'item-meta'));
+        tappable(article, item);
         if (item.reason) article.append(node('p', 'item-note', item.reason));
       } else {
         const level = ['info', 'warn', 'error'].includes(item.level) ? item.level : 'info';

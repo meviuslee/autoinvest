@@ -1687,3 +1687,22 @@ h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .i
 .pi-line { margin: 0 0 8px; font-size: .9rem; line-height: 1.55; }
 .pi-line b { display: block; color: var(--muted); font-size: .78rem; font-weight: 600; margin-bottom: 1px; }
 .pi-note { margin: 4px 0 0; color: var(--subtle); font-size: .76rem; }
+
+/* 12/24f 글씨 전체를 주아체로(사용자 요청). 굵기는 한 가지라 가짜 굵게를 끈다 */
+html, body, button, input, select, textarea, table, dialog { font-family: "Jua", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-synthesis: none; }
+body { letter-spacing: 0; }
+/* 상품 설명 시트 */
+.tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tappable:active { background: var(--accent-soft, rgba(82,53,196,.08)); border-radius: 12px; }
+.pi-hint { margin: 10px 0 0; color: var(--accent); font-size: .88rem; text-align: right; }
+.pi-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.pi-chip { padding: 5px 10px; border-radius: 99px; background: var(--accent-soft, rgba(82,53,196,.1)); color: var(--accent); font-size: .85rem; }
+.pi-sheet { width: min(520px, 100%); max-width: 100%; margin: auto auto 0; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--surface, #fff); color: var(--text); }
+.pi-sheet::backdrop { background: rgba(10, 8, 20, .45); }
+.pi-card { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.pi-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.pi-head strong { display: block; font-size: 1.2rem; }
+.pi-head span { color: var(--muted); font-size: .85rem; }
+.pi-close { min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: var(--line); color: var(--text); font-size: 1rem; }
+.pi-sheet .pi-line { margin: 0 0 10px; font-size: .95rem; line-height: 1.6; }
+.pi-sheet .pi-line b { display: block; color: var(--muted); font-size: .8rem; font-weight: 400; }

@@ -1,15 +1,15 @@
 {
- "version": 514448,
- "built": "2026-12-24T06:08:29.815Z",
+ "version": 514468,
+ "built": "2026-12-24T06:28:27.791Z",
  "files": {
   "core.js": "ef08e60d481a521ff5c515d75f6e603ea66c62fcbffbe5faf82280673227eff1",
   "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
-  "web/app.js": "df2f2d06aeee02419b92e9853b89befd499790bea3f0ebe07a1163dc1753028c",
+  "web/app.js": "a776bab8460f48c708b775364032ec4e0b53b104e7aed94b724c649a29cc99bc",
   "web/brief.js": "03a4ff5fc4ef88775b438c9e1293c617dd986226f60417643f623728c6292c21",
   "web/chart.css": "ef0b2e5078c180ec52935896a1be7757d33b5ffe16b537b64c8d0862d3976682",
   "web/chart.js": "6da6c11affc906f2ddc971a6cf69b38a55f695f0c314619093e8814606242adb",
   "web/core-lab.js": "17f161396186b510f30fedb7e00d54f3e2c0214d84827e1ecfdc524b6f454dc4",
-  "web/day-account.js": "d2beb857b8297da38948a089a1247b070e398573a3bd971e36b56cf72154c20f",
+  "web/day-account.js": "53839fe845bb483c6c9f22bd6ed131f5f923aa89f28401fb4a2f1539dccef4ea",
   "web/day-exec.js": "c347fa83418c59f1e28d0478c1296c8920ebadece695515c6ef5be6501302640",
   "web/daytrade.css": "33b5b29c734c44a62ac57d7f540bfb12440bbdaed14d5c65d348b8f79e628d90",
   "web/daytrade.js": "9e72b5c0198e82ee5c8c9cab85b410c427c70f89d6435e41fd3ced2a25927ecf",
@@ -21,12 +21,12 @@
   "web/index.html": "bec1cc3ea374aa42108c27d8d6d8c0244e48a134f2b3fe3c22f8417e883f35f0",
   "web/jua.ttf": "cfd836884ab8b26f5e743be61981fda41b68a55160377ffe400025e054e25145",
   "web/lab.css": "424e99e1bd5496b10c8d55140518120c6afba7179863db0dcde32eb7d5b47c8b",
-  "web/lab.js": "367c841cd1bc90dc497163de9a5d4928c320008072a2747180adf83badeb34f9",
+  "web/lab.js": "bdc13dcc1b977ed48e386be52331979c25f44e36e59502359bc1401e9d0b2236",
   "web/manifest.json": "7daab339d168310d4ce30ed142ce5e55158d2fdcbf1bed9e0feb216b153858ea",
-  "web/products.js": "5a78d9d44f44aa8f9bce583b72d109ecdc4e08dbbcb5f2cb77fae539dd201cc0",
+  "web/products.js": "8bd9039b0d3242a60b9297199c32a112ae63f39770da6d25aa358342f1c7a63f",
   "web/report.js": "eb890e6266d691d72c3f896ea115de314989b05f4fd47b232acff78ddbc13021",
   "web/sectors.js": "ca24b064a1f12ced95c3ddf5fa58a6e79991b351003f2ce5fa29ea965e62a132",
-  "web/style.css": "ba7078624649c1675bd4a393062584fc62b2cbaa177be6597ca1c774009f3e05",
+  "web/style.css": "eead7827a00abc54b1967f407c64f4e8a5f0ae307d96c8d3cdcd475bde338a36",
   "web/theme.js": "94b3fcb172493d64a7020fa8c4c987e8cfae80e88e0a7cab84ebfadd7bfd7ca6"
  }
 }

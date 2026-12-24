@@ -55,7 +55,7 @@
     let day = null, ul = null;
     for (const f of fills) {
       if (f.day !== day) { day = f.day; list.append(el('h3', 'da-day', day.replaceAll('-', '.'))); ul = el('ul', 'da-list'); list.append(ul); }
-      const li = el('li');
+      const li = el('li'); li.dataset.code = f.code; li.dataset.name = NAMES[f.code] || ''; li.className = 'tappable';
       const side = el('span', 'da-side ' + (f.side === 'buy' ? 'gain' : 'loss'), f.side === 'buy' ? '매수' : '매도');
       const p = sellPnl.get(f);
       li.append(el('span', 'da-time', (f.at || '').slice(11, 16)), side, el('span', 'da-name', NAMES[f.code] || f.code),

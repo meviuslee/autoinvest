@@ -65,6 +65,8 @@
       el('span', 'lb-value', el('strong', tone(s.ret), pct(s.ret)), el('span', '', `${won.format(s.value)}원`))));
     const body = el('div', 'lb-body', el('p', 'small', s.idea), el('p', 'fine', `약점: ${s.risk}`));
     if (s.by) body.append(el('p', 'fine', `제안: ${s.by}`));
+    const chips = [...new Map([...s.holdings, ...s.fills].filter(h => h.code).map(h => [h.code, h.name])).entries()];
+    if (chips.length) { const row = el('p', 'pi-chips', el('span', 'fine', '상품 설명:')); for (const [c, n] of chips) { const b = el('span', 'pi-chip tappable', n || c); b.dataset.code = c; b.dataset.name = n || ''; row.append(b); } body.append(row); }
     if (s.holdings.length) body.append(facts(s.holdings.map(h => [h.name, `${pct(h.weight, false, 0)} · ${pct(h.ret)}`, tone(h.ret)])));
     if (s.plan) body.append(el('p', 'fine', `지금 시세로 본 다음 거래일 계획: ${s.plan.length ? s.plan.map(p => `${p.name} ${pct(p.weight, false, 0)}`).join(', ') : '모두 현금'}`));
     if (s.test) body.append(el('h3', '', '과거 시험 결과'), facts([
@@ -72,10 +74,14 @@
       ['가장 크게 떨어졌을 때', pct(s.test.dd, true, 0), 'loss'], ['연간 매매', `${Math.round(s.test.trades)}회`]]));
     body.append(el('h3', '', `매매 내역 ${s.trades}건`));
     if (!s.fills.length) body.append(el('p', 'fine', '아직 매매가 없어요.'));
-    for (const f of s.fills) body.append(el('p', 'lb-fill',
+    for (const f of s.fills) {
+      const row = el('p', 'lb-fill tappable',
       el('span', `side ${f.side}`, f.side === 'buy' ? '매수' : '매도'), el('span', '', `${day(f.date)} ${f.name}`),
       el('span', '', `${won.format(f.qty)}주 × ${won.format(f.price)}원`),
-      f.side === 'sell' ? el('span', tone(f.profit), `${f.profit > 0 ? '+' : ''}${won.format(f.profit)}원`) : null));
+      f.side === 'sell' ? el('span', tone(f.profit), `${f.profit > 0 ? '+' : ''}${won.format(f.profit)}원`) : null);
+      if (f.code) { row.dataset.code = f.code; row.dataset.name = f.name || ''; }
+      body.append(row);
+    }
     d.append(body);
     return d;
   }
