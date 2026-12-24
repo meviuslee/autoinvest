@@ -2,6 +2,7 @@
   'use strict';
 
   const root = document.getElementById('daytrade');
+  const account = document.getElementById('da-card');   // 단타 모의계좌 카드(day-account.js)는 다시 그려도 맨 위에 둔다
   if (!root) return;
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -234,7 +235,7 @@
 
   function mount() {
     if (heading.parentNode !== root) {
-      root.replaceChildren(heading, chartCard, books, disclaimer);
+      root.replaceChildren(...(account ? [account] : []), heading, chartCard, books, disclaimer);
     }
   }
 

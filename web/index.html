@@ -22,6 +22,7 @@
   <script src="/day-exec.js" defer></script>
   <script src="/report.js" defer></script>
   <script src="/alerts.js" defer></script>
+  <script src="/day-account.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
@@ -216,7 +217,16 @@
 
     <section id="lab" class="panel" aria-label="비교" hidden></section>
 
-    <section id="daytrade" class="panel" aria-label="단타" hidden></section>
+    <section id="daytrade" class="panel" aria-label="단타" hidden>
+      <article class="card" id="da-card" hidden>
+        <div class="section-head"><h2>단타 모의계좌 <span class="muted small">한투 모의 · 실제 체결</span></h2></div>
+        <dl class="facts" id="da-sum"></dl>
+        <div id="da-chart" class="da-chart"></div>
+        <p class="fine">막대는 하루 수익률, 선은 누적 수익률이에요.</p>
+        <div class="section-head"><h3>거래 기록 <span class="muted small">최근 50건 · 매도 손익은 수수료 전</span></h3></div>
+        <div id="da-trades"></div>
+      </article>
+    </section>
 
     <section id="holdings" class="panel" aria-label="보유" hidden>
       <h1 class="page-title">보유 자산</h1>

@@ -627,8 +627,12 @@ class DayExecutor {
       s.intents.push(intent);
       this.save(s);   // 보내기 전에 기록(저장 실패면 주문하지 않음)
       // 보내기 직전에 다시 확인: 그 사이 긴급정지·손실 정지가 눌렸으면 매수는 보내지 않는다
-      try { intent.id = await this.broker.order(o, () => o.side === 'sell' || !stopped()); } catch (e) {
-        if (e.definite) { s.intents = s.intents.filter((x) => x !== intent); this.error = `단타 주문 거절: ${e.message}`; } else throw e;
+      // 한도 대기·재시도로 매수 마감(BUY_TO)을 넘기면 사지 않는다
+      try { intent.id = await this.broker.order(o, () => o.side === 'sell' || (!stopped() && M.minuteKst(this.now()) <= BUY_TO)); } catch (e) {
+        if (!e.definite) throw e;
+        s.intents = s.intents.filter((x) => x !== intent); this.error = `단타 주문 거절: ${e.message}`;
+        // 초당 한도로만 막힌 주문은 하루 주문 수에 세지 않는다(다른 거절은 세서, 같은 거절이 끝없이 반복되지 않게)
+        if (e.code === 'EGW00201' && (s.count.rl || 0) < 20) { s.count.rl = (s.count.rl || 0) + 1; if (o.side === 'buy') s.count.n--; else s.count.sells--; }   // 하루 20번까지만 봐준다
       }
       this.nextAt = now;
     };
@@ -3547,8 +3551,8 @@ const num = (v, what) => {
 };
 
 class Kis {
-  constructor({ appKey, appSecret, account, token = null }, { host = HOST, gapMs = 1100, onToken = () => {} } = {}) {
-    Object.assign(this, { appKey, appSecret, account, token, host, gapMs, onToken });
+  constructor({ appKey, appSecret, account, token = null }, { host = HOST, gapMs = 1100, retryMs = 1000, onToken = () => {} } = {}) {
+    Object.assign(this, { appKey, appSecret, account, token, host, gapMs, retryMs, onToken });
     this.last = 0;
     this.q = Promise.resolve();
   }
@@ -3559,11 +3563,22 @@ class Kis {
     this.q = run.catch(() => {});
     return run;
   }
+  // 간격은 보낸 때와 응답 받은 때 둘 다에서 잰다(응답이 늦으면 다음 요청이 바로 붙어 초당 한도에 걸린다).
+  // 초당 한도 초과(EGW00201)는 증권사가 받지 않은 요청이라, 쉬었다 다시 보내도 중복 주문이 되지 않는다.
   async #send(path, init, guard) {
-    const wait = this.last + this.gapMs - Date.now();
-    if (wait > 0) await sleep(wait);
-    if (guard && !guard()) throw definite('정지되어 주문을 보내지 않았습니다.');
-    this.last = Date.now();
+    for (let attempt = 0; ; attempt++) {
+      const wait = this.last + this.gapMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      if (guard && !guard()) throw definite('정지되어 주문을 보내지 않았습니다.');
+      this.last = Date.now();
+      try { return await this.#once(path, init); }
+      catch (e) {
+        if (e.code !== 'EGW00201' || attempt >= 3) throw e;
+        await sleep(this.retryMs * (attempt + 1));
+      } finally { this.last = Math.max(this.last, Date.now()); }
+    }
+  }
+  async #once(path, init) {
     let r, body;
     try { r = await fetch(this.host + path, { ...init, signal: AbortSignal.timeout(15000) }); } catch { throw new Error('한투 서버에 연결할 수 없습니다.'); }
     try { body = await r.json(); } catch { throw new Error(`한투 응답을 읽을 수 없습니다(${r.status}).`); }
@@ -3571,7 +3586,7 @@ class Kis {
       const code = body.error_code || body.msg_cd || r.status;
       if (['EGW00121', 'EGW00123'].includes(code)) this.token = null;   // 만료된 토큰은 다음에 새로 받는다
       const msg = `한투 오류 ${code}: ${(body.error_description || body.msg1 || '알 수 없는 오류').trim()}`;
-      throw body.rt_cd || body.error_code ? definite(msg) : new Error(msg);
+      throw Object.assign(body.rt_cd || body.error_code ? definite(msg) : new Error(msg), { code });
     }
     return { body, more: ['M', 'F'].includes(r.headers.get('tr_cont')) };
   }

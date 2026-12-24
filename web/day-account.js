@@ -1,0 +1,86 @@
+// 단타 탭 맨 위 '단타 모의계좌' 카드: 한투 모의계좌에서 실제로 낸 단타 주문의 하루 수익률 그래프와 체결 기록(/api/day-exec).
+(() => {
+  'use strict';
+  const box = document.getElementById('da-card');
+  if (!box) return;
+  const $ = (id) => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const NAMES = { 122630: 'KODEX 레버리지', 114800: 'KODEX 인버스', 233740: '코스닥 레버리지', 251340: '코스닥 인버스' };
+  const won = (v) => Number.isFinite(v) ? `${Math.round(v).toLocaleString('ko-KR')}원` : '—';
+  const pct = (v) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) * 100).toFixed(2)}%` : '—';
+  const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const svg = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+  // 하루 수익률: 그날 시작 대비 끝(그날 들어온 입금은 뺀다)
+  const dayRet = (d) => d.start > 0 ? (d.end - (d.in || 0)) / d.start - 1 : null;
+  function series(v) {
+    const days = [...(v.days || [])];
+    if (v.today && v.today.start && !days.some((d) => d.day === v.today.day)) days.push({ ...v.today, end: v.today.end ?? v.today.start });
+    let nav = 1;
+    return days.map((d) => { const r = dayRet(d); if (Number.isFinite(r)) nav *= 1 + r; return { day: d.day, r, nav }; });
+  }
+
+  // 막대 = 하루 수익률, 선 = 누적
+  function chart(rows) {
+    const W = 320, H = 150, P = { l: 34, r: 6, t: 10, b: 18 };
+    const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'da-svg', role: 'img', 'aria-label': `단타 모의계좌 하루 수익률 ${rows.length}일` });
+    if (!rows.length) return s;
+    const rs = rows.map((x) => x.r || 0), cum = rows.map((x) => x.nav - 1);
+    const lo = Math.min(0, ...rs, ...cum), hi = Math.max(0, ...rs, ...cum), span = hi - lo || 0.01;
+    const y = (v) => P.t + (hi - v) / span * (H - P.t - P.b);
+    const bw = (W - P.l - P.r) / rows.length, x = (i) => P.l + i * bw;
+    s.append(svg('line', { x1: P.l, x2: W - P.r, y1: y(0), y2: y(0), class: 'da-zero' }));
+    for (const v of [hi, lo]) { const t = svg('text', { x: P.l - 4, y: y(v) + 3, 'text-anchor': 'end', class: 'da-axis' }); t.textContent = pct(v); s.append(t); }
+    rows.forEach((d, i) => {
+      if (!Number.isFinite(d.r)) return;
+      s.append(svg('rect', { x: x(i) + bw * 0.15, width: Math.max(1, bw * 0.7), y: Math.min(y(0), y(d.r)), height: Math.max(1, Math.abs(y(d.r) - y(0))), class: d.r >= 0 ? 'da-up' : 'da-down' }));
+    });
+    s.append(svg('path', { d: cum.map((v, i) => `${i ? 'L' : 'M'}${(x(i) + bw / 2).toFixed(1)} ${y(v).toFixed(1)}`).join(''), class: 'da-cum' }));
+    for (const i of [0, rows.length - 1]) { const t = svg('text', { x: x(i) + bw / 2, y: H - 4, 'text-anchor': i ? 'end' : 'start', class: 'da-axis' }); t.textContent = rows[i].day.slice(5); s.append(t); }
+    return s;
+  }
+
+  // 체결 기록: 날짜별로 묶고, 매도에는 직전 같은 종목 매수가 대비 손익률을 붙인다(수수료 전)
+  function trades(fills) {
+    const list = el('div', 'da-trades');
+    if (!fills.length) { list.append(el('p', 'muted small', '아직 체결이 없어요.')); return list; }
+    const bought = {};   // 매도 전까지 나눠 체결된 매수는 수량 가중 평균가로 본다
+    const sellPnl = new Map();
+    for (const f of [...fills].reverse()) {
+      const b = bought[f.code] ||= { qty: 0, amt: 0, open: false };
+      if (f.side === 'buy') { if (!b.open) Object.assign(b, { qty: 0, amt: 0, open: true }); b.qty += f.qty; b.amt += f.qty * f.price; }
+      else { if (b.qty) sellPnl.set(f, f.price / (b.amt / b.qty) - 1); b.open = false; }
+    }
+    let day = null, ul = null;
+    for (const f of fills) {
+      if (f.day !== day) { day = f.day; list.append(el('h3', 'da-day', day)); ul = el('ul', 'da-list'); list.append(ul); }
+      const li = el('li');
+      const side = el('span', 'da-side ' + (f.side === 'buy' ? 'gain' : 'loss'), f.side === 'buy' ? '매수' : '매도');
+      const p = sellPnl.get(f);
+      li.append(el('span', 'da-time', (f.at || '').slice(11, 16)), side, el('span', 'da-name', NAMES[f.code] || f.code),
+        el('span', 'da-qty', `${f.qty.toLocaleString('ko-KR')}주 · ${won(f.price)}`), el('span', 'da-pnl ' + tone(p), p == null ? '' : pct(p)));
+      ul.append(li);
+    }
+    return list;
+  }
+
+  function render(v) {
+    if (v.off) { box.hidden = true; return; }
+    box.hidden = false;
+    const rows = series(v);
+    $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적', pct(v.ret), tone(v.ret)], ['오늘', pct(rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(v.drawdown)]]
+      .map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; }));
+    $('da-chart').replaceChildren(rows.length ? chart(rows) : el('p', 'muted small', '장이 한 번 끝나면 그래프가 생겨요.'));
+    $('da-trades').replaceChildren(trades(v.fills || []));
+  }
+
+  async function load() {
+    if (document.hidden) return;
+    try { const r = await fetch('/api/day-exec', { cache: 'no-store', headers: { Accept: 'application/json' } }); if (!r.ok) { box.hidden = true; return; } render(await r.json()); }
+    catch { /* 다음 차례에 */ }
+  }
+  load();
+  setInterval(load, 30e3);
+  document.addEventListener('visibilitychange', load);
+})();
