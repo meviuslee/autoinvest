@@ -135,19 +135,6 @@
         <div id="equity-chart" class="chart"></div>
       </article>
 
-      <article class="card" id="rp-card" hidden>
-        <div class="section-head"><h2>매매 리포트</h2>
-          <div class="rp-nav"><button type="button" id="rp-prev" class="text-button" aria-label="이전 날">‹</button><span id="rp-day" class="tag"></span><button type="button" id="rp-next" class="text-button" aria-label="다음 날">›</button></div>
-        </div>
-        <div id="rp-body"></div>
-      </article>
-
-      <article class="card" id="mb-card" hidden>
-        <div class="section-head"><h2>모닝 브리프 <span class="muted small">평일 7:30 · 정보용</span></h2></div>
-        <p id="mb-note" class="muted small"></p>
-        <div id="mb-body"></div>
-      </article>
-
       <article class="card">
         <div class="section-head">
           <h2>이번 주 수익률</h2>
@@ -182,6 +169,33 @@
         <button type="button" id="dx-btn" class="secondary"></button>
         <p id="dx-error" class="form-error" role="alert" hidden>처리됐는지 확인하지 못했어요. 잠시 뒤 상태를 다시 봐 주세요.</p>
       </article>
+      <details class="card principles">
+        <summary><h2>투자마왕 원칙</h2></summary>
+        <ol>
+          <li><strong>수익의 원천은 시장이다.</strong> 한국·미국 지수에 싸게, 끊김 없이 올라탄다.</li>
+          <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
+          <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
+          <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 폭락 때 리밸런싱, 손실 한도에서 정지.</li>
+          <li><strong>새 아이디어는 증명될 때까지 작게.</strong> 검증 전에는 실험 칸(15%)에서만.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="report" class="panel" aria-label="리포트" hidden>
+      <h1 class="page-title">리포트</h1>
+      <article class="card" id="rp-card" hidden>
+        <div class="section-head"><h2>매매 리포트</h2>
+          <div class="rp-nav"><button type="button" id="rp-prev" class="text-button" aria-label="이전 날">‹</button><span id="rp-day" class="tag"></span><button type="button" id="rp-next" class="text-button" aria-label="다음 날">›</button></div>
+        </div>
+        <div id="rp-body"></div>
+      </article>
+
+      <article class="card" id="mb-card" hidden>
+        <div class="section-head"><h2>모닝 브리프 <span class="muted small">평일 7:30 · 정보용</span></h2></div>
+        <p id="mb-note" class="muted small"></p>
+        <div id="mb-body"></div>
+      </article>
+
       <article class="card" id="cl-card" hidden>
         <div class="section-head"><h2>주력 후보 비교 <span class="muted small">매일 갱신</span></h2></div>
         <p id="cl-note" class="muted small"></p>
@@ -212,16 +226,6 @@
         <p id="gate-since" class="fine"></p>
       </article>
     
-      <details class="card principles">
-        <summary><h2>투자마왕 원칙</h2></summary>
-        <ol>
-          <li><strong>수익의 원천은 시장이다.</strong> 한국·미국 지수에 싸게, 끊김 없이 올라탄다.</li>
-          <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
-          <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
-          <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 폭락 때 리밸런싱, 손실 한도에서 정지.</li>
-          <li><strong>새 아이디어는 증명될 때까지 작게.</strong> 검증 전에는 실험 칸(15%)에서만.</li>
-        </ol>
-      </details>
     </section>
 
     <section id="chart" class="panel" aria-label="차트" hidden></section>
@@ -353,6 +357,9 @@
     <div class="nav-inner">
       <button type="button" data-tab="home" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>홈
+      </button>
+      <button type="button" data-tab="report">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>리포트
       </button>
       <button type="button" data-tab="chart">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg>차트

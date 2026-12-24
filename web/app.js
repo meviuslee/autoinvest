@@ -78,7 +78,7 @@
   let tab = 'home';
   // 펼친 폴드·태블릿처럼 넓은 화면에서는 두 화면(왼쪽 left, 오른쪽 tab)을 함께 보여준다
   const wide = matchMedia('(min-width: 680px)');
-  const TABS = ['home', 'chart', 'lab', 'daytrade', 'holdings', 'history', 'settings'];
+  const TABS = ['home', 'report', 'chart', 'lab', 'daytrade', 'holdings', 'history', 'settings'];
   const saved = (() => {
     try { return JSON.parse(localStorage.getItem('autoinvest-panes')) || {}; } catch { return {}; }
   })();
