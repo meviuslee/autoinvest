@@ -23,21 +23,23 @@
 
   // 막대 = 하루 수익률, 선 = 누적
   function chart(rows) {
-    const W = 320, H = 160, P = { l: 48, r: 6, t: 12, b: 22 };
+    const W = 320, H = 112, P = { l: 48, r: 6, t: 12, b: 22 };
     const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'da-svg', role: 'img', 'aria-label': `단타 모의계좌 하루 수익률 ${rows.length}일` });
     if (!rows.length) return s;
     const rs = rows.map((x) => x.r || 0), cum = rows.map((x) => x.nav - 1);
     const lo = Math.min(0, ...rs, ...cum), hi = Math.max(0, ...rs, ...cum), span = hi - lo || 0.01;
     const y = (v) => P.t + (hi - v) / span * (H - P.t - P.b);
-    const bw = (W - P.l - P.r) / rows.length, x = (i) => P.l + i * bw;
+    const slots = Math.max(rows.length, 20), bw = (W - P.l - P.r) / slots, x = (i) => P.l + (slots - rows.length + i) * bw;   // 날이 적어도 막대가 화면을 채우지 않게 최소 20칸, 최근 날이 오른쪽 끝
     s.append(svg('line', { x1: P.l, x2: W - P.r, y1: y(0), y2: y(0), class: 'da-zero' }));
     for (const v of [hi, lo]) { const t = svg('text', { x: P.l - 4, y: y(v) + 3, 'text-anchor': 'end', class: 'da-axis' }); t.textContent = pct(v); s.append(t); }
     rows.forEach((d, i) => {
       if (!Number.isFinite(d.r)) return;
-      s.append(svg('rect', { x: x(i) + bw * 0.15, width: Math.max(1, bw * 0.7), y: Math.min(y(0), y(d.r)), height: Math.max(1, Math.abs(y(d.r) - y(0))), class: d.r >= 0 ? 'da-up' : 'da-down' }));
+      const w = Math.min(bw * 0.7, 9);
+      s.append(svg('rect', { x: x(i) + (bw - w) / 2, width: Math.max(1, w), y: Math.min(y(0), y(d.r)), height: Math.max(1, Math.abs(y(d.r) - y(0))), class: d.r >= 0 ? 'da-up' : 'da-down' }));
     });
     s.append(svg('path', { d: cum.map((v, i) => `${i ? 'L' : 'M'}${(x(i) + bw / 2).toFixed(1)} ${y(v).toFixed(1)}`).join(''), class: 'da-cum' }));
-    for (const i of [0, rows.length - 1]) { const t = svg('text', { x: x(i) + bw / 2, y: H - 4, 'text-anchor': i ? 'end' : 'start', class: 'da-axis' }); t.textContent = rows[i].day.slice(5).replace('-', '.'); s.append(t); }
+    const near = x(rows.length - 1) - x(0) < 60;   // 날이 적으면 끝에 기간 하나로
+    for (const i of near ? [rows.length - 1] : [0, rows.length - 1]) { const t = svg('text', { x: i || near ? W - P.r : x(0) + bw / 2, y: H - 4, 'text-anchor': i || near ? 'end' : 'start', class: 'da-axis' }); const md = (k) => rows[k].day.slice(5).replace('-', '.'); t.textContent = near && rows.length > 1 ? `${md(0)}~${md(rows.length - 1)}` : md(i); s.append(t); }
     return s;
   }
 
@@ -101,10 +103,12 @@
     if (v.off) { box.hidden = true; return; }
     box.hidden = false;
     const rows = series(v);
-    const tr = rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null;
+    const tr = rows.length && rows.at(-1).day === v.today?.day ? rows.at(-1).r : null;
     if (window.Devil && $('da-face')) $('da-face').innerHTML = Devil.svg(!Number.isFinite(tr) ? 'sleep' : tr > 0.002 ? 'happy' : tr < -0.002 ? 'cry' : 'calm', '단타 오늘 기분');
     const why = $('da-why'); if (why) { why.hidden = !v.why; why.textContent = v.why ? `지금 상태 · ${v.why}` : ''; }
-    $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적', pct(v.ret), tone(v.ret)], ['오늘', pct(rows.at(-1)?.day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(v.drawdown), v.drawdown < 0 ? 'loss' : '']]
+    const cumAll = rows.length ? rows.at(-1).nav - 1 : v.ret;
+    const peakAll = rows.reduce((a, d) => Math.max(a, d.nav), 1), ddAll = rows.length ? Math.min(0, rows.at(-1).nav / peakAll - 1) : v.drawdown;
+    $('da-sum').replaceChildren(...[['단타 몫', v.start ? won(v.value) : '—'], ['누적(기록 전체)', pct(cumAll), tone(cumAll)], ['오늘', pct(rows.length && rows.at(-1).day === v.today?.day ? rows.at(-1).r : null), tone(rows.at(-1)?.r)], ['고점 대비', pct(ddAll), ddAll < 0 ? 'loss' : '']]
       .map(([dt, dd, c]) => { const d = el('div'); d.append(el('dt', '', dt), el('dd', c || '', dd)); return d; }));
     $('da-chart').replaceChildren(rows.length ? chart(rows) : el('p', 'muted small', '장이 한 번 끝나면 그래프가 생겨요.'));
     $('da-trades').replaceChildren(trades(v.fills || []));
