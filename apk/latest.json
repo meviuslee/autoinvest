@@ -1,8 +1,8 @@
 {
- "versionCode": 13,
- "versionName": "2.7.0",
- "file": "apk/autoinvest-13.apk",
- "size": 6305789,
- "sha256": "208d753ec7e1e1ebe2a6b74715de05540d402b326f4e56bb1d83d02ab7819f31",
- "built": "2026-12-24T02:06:45.135Z"
+ "versionCode": 14,
+ "versionName": "2.8.0",
+ "file": "apk/autoinvest-14.apk",
+ "size": 7014688,
+ "sha256": "71f6c4e6d18f4e98569a005e40cf92852f6341de022ba9e528c498620df87af6",
+ "built": "2026-12-24T06:04:38.659Z"
 }
