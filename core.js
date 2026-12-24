@@ -4898,15 +4898,17 @@ class SectorLab {
     this.s = state && state.v === 1 ? state : { v: 1, checked: null, view: null, crashed: [] };
     this.busy = false;
   }
-  // 뉴스 분석: 오늘 것이 아직 없으면 30분마다 확인(평일 18시 이후 올라온다). 정보용, 매매에는 안 쓴다.
+  // 뉴스 분석: 1시간마다 확인해 새로 만든 것(generatedAt)이면 바꾼다. GitHub 예약이 몇 시간씩 늦어 날짜 표기만 믿지 않는다. 정보용, 매매에는 안 쓴다.
   async newsTick() {
     const t = this.now();
-    if (t < this.nextNewsAt || this.s.news?.day === M.dayKst(t)) return;
-    this.nextNewsAt = t + 30 * 60e3;
+    if (t < this.nextNewsAt) return;
+    this.nextNewsAt = t + 60 * 60e3;
     try {
       const n = await this.news();
-      if (n?.v === 1 && n.day && n.day !== this.s.news?.day) {
+      const old = this.s.news, newer = (n?.generatedAt || '') > (old?.generatedAt || '');   // 캐시된 옛 응답으로 되돌아가지 않게 더 새것만
+      if (n?.v === 1 && n.day && (newer || (n.generatedAt === old?.generatedAt && n.day !== old?.day))) {
         this.s.news = n; this.save(this.s);
+        if (old && !newer) return;   // 날짜 표기만 고친 같은 분석은 다시 알리지 않음
         const hot = [...n.sectors.kr.map((x) => ['국내', x]), ...n.sectors.us.map((x) => ['미국', x])].filter(([, x]) => Math.abs(x.score) === 2);
         if (hot.length) this.notify('뉴스·정책 분석', hot.map(([g, x]) => `${g} ${x.name} ${x.score > 0 ? '호재' : '악재'}`).join(', ') + ' — 산업 흐름 카드에서 근거를 보세요.');
       }
