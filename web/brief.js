@@ -14,6 +14,7 @@
       const r = await fetch('/api/sectors', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!r.ok) return;
       const j = await r.json(); score = j.briefScore; render(j.brief);
+      window.Brief = j.brief || null; window.dispatchEvent(new Event('ai:brief'));   // top5 카드가 장 전 후보를 미리 보여 준다
     } catch { /* 다음 차례에 */ }
   }
   function link(u) { const a = el('a', '', (() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } })()); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }

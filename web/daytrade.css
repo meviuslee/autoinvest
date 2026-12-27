@@ -926,3 +926,5 @@
 .dt-books .dt-detail { padding: 2px 4px 12px; }
 .dt-books .dt-jump { margin: 4px 0 12px; min-height: 44px; }
 .dt-books .dt-subtitle { margin: 12px 0 4px; font-size: .95rem; }
+
+.fx-reason { grid-column: 1 / -1; color: var(--muted); font-size: .86rem; line-height: 1.5; }

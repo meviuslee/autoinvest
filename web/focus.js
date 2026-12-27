@@ -29,18 +29,38 @@
     return li;
   }
 
+  // 장 전: 오늘 브리프가 고른 후보와 이유. 09:10에 엔진이 정하면 그 목록으로 바뀐다(엔진도 같은 브리프를 먼저 쓴다)
+  function plan(b) {
+    const m = window.Brief, t = new Date(Date.now() + 9 * 3600e3);
+    if (m?.day !== kst() || !m.picks?.length || (b.day === kst() && b.codes?.length) || t.getUTCHours() * 60 + t.getUTCMinutes() > 9 * 60 + 30) return null;
+    return m;
+  }
+  function planList(m) {
+    const ul = el('ul', 'fx-list');
+    for (const c of m.picks) {
+      const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name;
+      li.tabIndex = 0; li.setAttribute('role', 'button');
+      li.append(el('span', 'fx-name', name), el('span', 'fx-state muted', '09:10부터 확인'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
+    }
+    return ul;
+  }
+
+  let last = null;
   function waiting() {
     const p = el('div', 'fx-wait dv-empty'), d = el('span', 'dv-box');
     if (window.Devil) d.innerHTML = Devil.svg('sleep', '기다리는 마왕');
-    p.append(d, el('span', '', '오늘 5종목은 장이 열린 날 09:10에 골라서 여기에 보여 드려요.'));
+    p.append(d, el('span', '', '장이 열리는 날 08:50 전에 오늘의 후보와 이유를 보여 드려요. 브리프가 늦으면 09:10에 장 초반 강세 종목으로 골라요.'));
     return p;
   }
 
   function render(v) {
-    const b = v.book, x = v.exec;
+    const b = v.book, x = v.exec; last = v;
     if (!b) { box.hidden = true; return; }
     box.hidden = false;
-    const why = $('fx-why'), text = b.note || x?.why;
+    const pl = plan(b), ts = Date.parse(pl?.generatedAt), at = Number.isFinite(ts) ? new Date(ts + 9 * 3600e3).toISOString().slice(11, 16) : '';
+    const early = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16) < '09:10';   // 09:10부터는 엔진 안내(재시도 등)를 먼저 보여 준다
+    const why = $('fx-why'), halt = x?.halted || x?.paused;
+    const text = pl && early && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:10~09:30에 오르는 종목만 사요.` : b.note || x?.why;
     why.hidden = !text; why.textContent = text || '';
     const on = x && !x.off, days = on ? [...(x.days || [])] : [];
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
@@ -52,11 +72,12 @@
     if (window.Devil) $('fx-face').innerHTML = Devil.svg(!Number.isFinite(today) ? 'sleep' : today > 0.002 ? 'happy' : today < -0.002 ? 'cry' : 'calm', 'top5 오늘 기분');
     const basis = $('fx-basis');
     basis.textContent = b.sector ? `${dayName(b.day)} 고른 방식 · ${b.sector.replace(/브리프 (\d+)/, '브리프 추천 $1').replace(/장 초반 강세 (\d+)/, '장 초반 강세 $1')}종목`.replace(/(\d+) · /, '$1종목 · ') : '';
-    basis.hidden = !b.sector;
+    if (pl) basis.textContent = `오늘의 후보 · 브리프 추천 ${pl.picks.length}종목${pl.picks.length < 5 ? ` · 남은 ${5 - pl.picks.length}자리는 09:10에 채워요` : ''}`;
+    basis.hidden = !b.sector && !pl;
     const k = new Date(Date.now() + 9 * 3600e3), late = b.day < k.toISOString().slice(0, 10) || k.getUTCHours() * 60 + k.getUTCMinutes() > 9 * 60 + 30;   // 09:30이 지나면 못 산 종목
     const list = el('ul', 'fx-list');
     for (const code of b.codes || []) list.append(stock(code, b.pos?.[code], b.names || {}, false, late, b.from?.[code], b.alt?.[code]));
-    $('fx-today').replaceChildren(b.codes?.length ? list : waiting());
+    $('fx-today').replaceChildren(pl ? planList(pl) : b.codes?.length ? list : waiting());
     const past = (b.days || []).slice(-10).reverse();
     const tb = el('table', 'da-vs-table'), head = el('tr');
     for (const h of ['날짜', '고른 방식', '산 종목', '평균']) head.append(el('th', '', h));
@@ -81,6 +102,7 @@
       err.textContent = 'top5 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해요.';
     }
   }
+  window.addEventListener('ai:brief', () => { if (last) render(last); });
   load();
   setInterval(load, 30e3);
   document.addEventListener('visibilitychange', load);
