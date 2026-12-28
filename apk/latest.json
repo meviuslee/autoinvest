@@ -1,8 +1,8 @@
 {
- "versionCode": 18,
- "versionName": "2.11.0",
- "file": "apk/autoinvest-18.apk",
- "size": 7087230,
- "sha256": "e66aaeaa4225b871c67eff6005d6793d337898e3f89031277d66b29dfa413efa",
- "built": "2026-12-28T06:27:09.765Z"
+ "versionCode": 19,
+ "versionName": "2.12.0",
+ "file": "apk/autoinvest-19.apk",
+ "size": 7089146,
+ "sha256": "f69cfcf550b7be4903749ef476e26ab2dd085c45b7a0e53d77e605fa8dcd5c43",
+ "built": "2026-12-28T07:55:49.842Z"
 }
