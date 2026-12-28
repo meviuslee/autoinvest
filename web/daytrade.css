@@ -867,6 +867,8 @@
 .fx-from { color: var(--muted); font-size: .8rem; }
 .fx-state { font-size: .8rem; text-align: right; white-space: nowrap; }
 .fx-alt { grid-column: 1 / -1; margin-top: 3px; padding: 5px 9px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: .78rem; }
+.fx-now { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.fx-now b { font-weight: 400; }
 .fx-more { margin-top: 10px; border-top: 1px solid var(--line); }
 .fx-more summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: .95rem; }
 .fx-more summary::-webkit-details-marker { display: none; }
