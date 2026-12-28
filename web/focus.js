@@ -77,9 +77,11 @@
   function link(v) {
     const L = v.live || {}, n = $('fx-live'), m = mins(), hours = m >= 540 && m <= 930 && kst().getUTCDay() % 6;
     n.className = `live-line ${!hours ? 'idle' : L.state === 'live' ? 'on' : 'rest'}`;
-    n.replaceChildren(el('i'), el('span', '', !hours ? '장이 열리면 한투 실시간 시세를 받아요' : L.state === 'live' ? `한투 실시간 · ${UI.clock(L.last)}` : L.state === 'off' ? '한투 조회로 받는 중 · 새 앱(2.10.0)을 설치하면 실시간으로 바뀌어요' : '한투 조회로 받는 중 · 실시간 다시 연결하고 있어요'));
-    const tip = $('fx-hts'); tip.hidden = L.state === 'off' || !!L.notice || !!(L.hts && !L.error);
-    tip.textContent = L.hts ? `체결 알림을 못 받고 있어요: ${L.error}` : '설정 → 폰 설정에 한투 HTS ID를 넣으면 체결이 바로 반영돼요. 없으면 1분마다 확인해요.';
+    n.replaceChildren(el('i'), el('span', '', !hours && L.state !== 'off' ? '장이 열리면 한투 실시간 시세를 받아요' : L.state === 'live' ? `한투 실시간 · ${UI.clock(L.last)}${L.notice ? ' · 체결 알림 켜짐' : ''}` : L.state === 'off' ? '한투 조회로 받는 중 · 새 앱(2.10.0)을 설치하면 실시간으로 바뀌어요' : '한투 조회로 받는 중 · 실시간 다시 연결하고 있어요'));
+    const tip = $('fx-hts'), text = L.state === 'off' ? '' : hours && L.state !== 'live' && L.error ? `실시간 연결이 끊겼어요: ${L.error}`
+      : !L.hts ? '설정 → 폰 설정에 한투 HTS ID를 넣으면 체결이 바로 반영돼요. 없으면 1분마다 확인해요.'
+      : !hours || L.notice || L.state !== 'live' ? '' : L.error ? `체결 알림을 못 받고 있어요: ${L.error}` : '체결 알림을 연결하고 있어요. 1분 넘게 이대로면 설정 → 폰 설정의 HTS ID를 확인해 주세요.';
+    tip.hidden = !text; tip.textContent = text;
   }
   // 닿은 가격과 실제 체결 가격 차이
   function slip(x) {

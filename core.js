@@ -3959,7 +3959,8 @@ __def("live", function (module, exports, require, __dirname) {
 const M = require('./market');
 const { decrypt } = require('./aes');
 
-const URL_WS = 'ws://ops.koreainvestment.com:31000/tryitout';
+const URLS = ['ws://ops.koreainvestment.com:31000/tryitout', 'ws://ops.koreainvestment.com:31000/'];   // 한투 예제에 둘 다 있다. 등록 하나 못 하고 끊기면 번갈아 쓴다
+const GAP_MS = 120, REPLY_MS = 1500, SKIP_MS = 30 * 60e3;   // 등록은 하나씩: 답을 받고(없으면 1.5초 뒤) 다음 것을 보낸다. 한꺼번에 보내면 한투가 끊을 수 있다
 const TICK = 'H0STCNT0', NOTICE = 'H0STCNI9';
 const TICK_N = 46;                 // 체결가 한 건의 칸 수(건수로 나눠 확인)
 const MAX_CODES = 35;              // 한 접속 등록 한도 41건보다 여유 있게
@@ -3971,11 +3972,12 @@ const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(2, 4);
 
 class KisLive {
   // approval(): 접속키, minutes(code, day, 'HHMMSS'): 한투 1분봉(빈 곳 채우기)
-  constructor({ approval, minutes, send = null, htsId = '', now = Date.now, onTick = () => {}, onNotice = () => {}, onReady = () => {} }) {
-    Object.assign(this, { approval, minutes, send, htsId: String(htsId || '').trim(), now, onTick, onNotice, onReady });
+  constructor({ approval, minutes, send = null, htsId = '', now = Date.now, onTick = () => {}, onNotice = () => {}, onReady = () => {}, later = (fn, ms) => setTimeout(fn, ms) }) {
+    Object.assign(this, { approval, minutes, send, htsId: String(htsId || '').trim(), now, onTick, onNotice, onReady, later });
     this.want = []; this.codes = new Map();   // code → { ok, c, r, o, vw, at, bars: Map }
     this.id = 0; this.state = send ? 'idle' : 'off'; this.fails = 0; this.retryAt = 0; this.echo = false; this.lastAt = 0;
     this.notice = false; this.error = null; this.filling = new Map();
+    this.queue = []; this.pend = null; this.okN = 0; this.path = 0; this.first = 0; this.blame = new Map(); this.skip = new Map();
   }
   get alive() { return this.state === 'open' && this.now() - this.lastAt < DEAD_MS; }
   get noticeOn() { return this.alive && this.notice; }
@@ -3989,8 +3991,8 @@ class KisLive {
     const add = want.filter((c) => !this.want.includes(c)), del = this.want.filter((c) => !want.includes(c));
     this.want = want;
     if (this.state !== 'open') return;
-    for (const c of del) { this.#sub(TICK, c, false); const b = this.codes.get(c); if (b) b.ok = false; }
-    for (const c of add) this.#sub(TICK, c, true);
+    for (const c of del) { this.#ask(TICK, c, false); const b = this.codes.get(c); if (b) b.ok = false; }
+    for (const c of add) this.#ask(TICK, c, true);
   }
   // 10초마다(또는 더 자주) 부른다: 붙이기·끊긴 것 알아채기·하루 넘어가면 비우기
   tick() {
@@ -4000,6 +4002,10 @@ class KisLive {
     if (!this.#inHours(now)) { if (this.state !== 'idle') { this.#close(); this.state = 'idle'; } return; }
     if (this.state === 'open' && now - this.lastAt > DEAD_MS) this.#drop('신호 없음');
     if (this.state === 'opening' && now - this.openAt > 20e3) this.#drop('접속 시간 초과');
+    if (this.state === 'open') for (const [k, until] of this.skip) if (until <= now) {   // 빼 두었던 것을 다시 등록해 본다
+      this.skip.delete(k);
+      if (k === NOTICE + this.htsId) this.#ask(NOTICE, this.htsId, true); else if (this.want.includes(k.slice(TICK.length))) this.#ask(TICK, k.slice(TICK.length), true);
+    }
     if ((this.state === 'idle' || this.state === 'wait') && now >= this.retryAt) this.#connect();
   }
   async #connect() {
@@ -4010,16 +4016,41 @@ class KisLive {
     } catch (e) { if (id === this.id) this.#drop(e.message); return; }
     if (id !== this.id) return;
     this.openAt = this.now();
-    this.send({ op: 'open', id, url: URL_WS });
+    this.send({ op: 'open', id, url: URLS[this.path] });
   }
-  #close() { if (this.id) this.send({ op: 'close', id: this.id }); this.id++; this.notice = false; for (const b of this.codes.values()) b.ok = false; }
+  #close() { if (this.id) this.send({ op: 'close', id: this.id }); this.id++; this.notice = false; this.queue = []; this.pend = null; for (const b of this.codes.values()) { b.ok = false; b.c = null; } }
   #drop(why, wait) {
     if (this.ponged && this.state === 'open' && this.now() - this.ponged < 60e3 && this.now() - this.openedAt < 180e3) this.echo = !this.echo;   // 응답 방식이 안 맞아 끊겼을 수 있다
+    if (this.state === 'open') {
+      if (this.now() - this.openedAt > 60e3) this.fails = 0;
+      else if (!this.okN) { this.path = 1 - this.path; this.key = null; this.first++; }   // 하나도 등록하지 못했다: 주소·접속키·처음 등록할 종목을 바꿔 본다
+      else if (this.pend) {   // 등록에 답 없이 끊겼다. 같은 것에서 두 번이면 빼고 붙어서 나머지 실시간을 살린다
+        const k = this.pend.tr + this.pend.key, n = (this.blame.get(k) || 0) + 1; this.blame.set(k, n);
+        if (n >= 2) { this.blame.delete(k); this.skip.set(k, this.now() + SKIP_MS); if (this.pend.tr === NOTICE) this.noticeError = '한투가 체결 알림 등록에서 연결을 끊었어요. HTS ID가 로그인 아이디와 대소문자까지 같은지 확인해 주세요.'; }
+      }
+      if (/EOF|reset|closed|abort|닫음/i.test(why)) why = [this.said, `한투가 연결을 끊었어요(${this.okN}개 등록${this.pend ? `, ${this.pend.tr === NOTICE ? '체결 알림' : this.pend.key} 등록 중` : ''})`].filter(Boolean).join(' · ');
+    }
     this.#close();
     this.error = why; this.fails++;
     this.state = 'wait'; this.retryAt = this.now() + (wait ?? Math.min(30e3, 1500 * 2 ** Math.min(this.fails, 5)));
     if (this.fails === 3) console.error('한투 실시간 연결:', why);
     try { setTimeout(() => this.tick(), Math.max(0, this.retryAt - this.now()) + 50); } catch { /* 다음 점검 때 */ }
+  }
+  #ask(tr, key, on) {
+    if (on && this.skip.get(tr + key) > this.now()) return;
+    if (on) this.skip.delete(tr + key);
+    this.queue.push({ tr, key, on });
+    if (!this.pend && !this.gap) this.#next();
+  }
+  #next() {
+    const q = this.pend = this.queue.shift() || null, id = this.id; if (!q) return;
+    this.#sub(q.tr, q.key, q.on);
+    this.later(() => { if (id === this.id && this.pend === q) this.#next(); }, REPLY_MS);
+  }
+  #replied(tr, key) {
+    if (this.pend?.tr !== tr || (key && String(key).trim() !== this.pend.key)) return;   // 늦게 온 앞 종목의 답에 넘어가지 않는다
+    const id = this.id; this.pend = null; this.gap = true;
+    this.later(() => { this.gap = false; if (id === this.id) this.#next(); else if (this.state === 'open' && !this.pend) this.#next(); }, GAP_MS);
   }
   #sub(tr, key, on) {
     this.send({ op: 'send', id: this.id, text: JSON.stringify({ header: { approval_key: this.key, custtype: 'P', tr_type: on ? '1' : '2', 'content-type': 'utf-8' }, body: { input: { tr_id: tr, tr_key: key } } }) });
@@ -4029,8 +4060,10 @@ class KisLive {
     if (ev.id !== this.id) return;   // 이미 버린 접속
     if (ev.op === 'open') {
       this.state = 'open'; this.lastAt = this.openedAt = this.now(); this.ponged = 0;
-      if (this.htsId) this.#sub(NOTICE, this.htsId, true);
-      for (const c of this.want) this.#sub(TICK, c, true);
+      this.okN = 0; this.said = null; if (!(this.skip.get(NOTICE + this.htsId) > this.now())) this.noticeError = null;
+      const s = this.first % (this.want.length || 1);
+      [...this.want.slice(s), ...this.want.slice(0, s)].forEach((c, i) => { this.#ask(TICK, c, true); if (!i && this.htsId) this.#ask(NOTICE, this.htsId, true); });   // 종목 하나를 먼저 등록해 접속이 되는지 본다
+      if (!this.want.length && this.htsId) this.#ask(NOTICE, this.htsId, true);
       return;
     }
     if (ev.op === 'close') { this.#drop(ev.data || '끊김'); return; }
@@ -4042,16 +4075,17 @@ class KisLive {
   #system(s) {
     const j = JSON.parse(s), h = j.header || {}, b = j.body || {};
     if (h.tr_id === 'PINGPONG') { this.ponged = this.now(); this.send({ op: this.echo ? 'send' : 'pong', id: this.id, text: s }); return; }
-    const ok = b.rt_cd === '0', msg = String(b.msg1 || '').trim();
+    const msg = String(b.msg1 || '').trim(), ok = b.rt_cd === '0' || /ALREADY IN SUBSCRIBE/i.test(msg);
+    this.#replied(h.tr_id, h.tr_key);
     if (ok) {
-      if (this.fails) this.fails = 0;
-      this.error = null;
+      this.okN++; this.error = null;
       if (h.tr_id === NOTICE && b.output?.key) { this.cipher = { key: b.output.key, iv: b.output.iv }; const first = !this.notice; this.notice = !/UNSUBSCRIBE/i.test(msg); if (first) this.onReady(); }
       if (h.tr_id === TICK && !/UNSUBSCRIBE/i.test(msg) && this.want.includes(h.tr_key)) { const x = this.#book(h.tr_key); x.ok = true; x.subAt = this.now(); x.c = null; if (M.minuteKst(x.subAt) < OPEN) x.full = { day: this.day, to: OPEN }; else if (this.hot.includes(h.tr_key)) this.fill(h.tr_key); }
+      if (h.tr_id === TICK && /UNSUBSCRIBE/i.test(msg)) Object.assign(this.#book(h.tr_key), { ok: false, c: null });
       return;
     }
-    if (/ALREADY IN SUBSCRIBE/i.test(msg)) { if (h.tr_id === TICK) this.#book(h.tr_key).ok = true; return; }
-    this.error = msg || '한투 실시간 오류';
+    if (h.tr_id === TICK && this.codes.has(h.tr_key)) Object.assign(this.codes.get(h.tr_key), { ok: false, c: null });
+    this.error = this.said = msg || '한투 실시간 오류';
     if (/approval/i.test(msg)) { this.key = null; this.#drop(msg); } else if (/ALREADY IN USE/i.test(msg)) this.#drop('같은 키로 다른 곳이 접속해 있어요.', 20e3);
     else { if (h.tr_id === NOTICE) this.noticeError = msg; console.error('한투 실시간:', h.tr_id, msg); }
   }
@@ -4074,6 +4108,7 @@ class KisLive {
   #trade(f) {
     const code = f[0], t = f[1], c = +f[2], v = +f[12] || 0, day = M.dayKst(this.now()).replace(/-/g, '');
     if (!(c > 0) || !/^\d{6}$/.test(t || '') || (f[33] && f[33] !== day)) return;
+    if (!this.want.includes(code)) return;   // 뺀 종목의 늦은 체결
     const x = this.#book(code);
     if (x.t && t < x.t) return;   // 순서가 뒤바뀐 오래된 체결
     Object.assign(x, { ok: true, c, t, at: this.now(), r: Number.isFinite(+f[5]) ? +(+f[5] / 100).toFixed(6) : null, vw: +f[6] || null, o: +f[7] || null });
@@ -4125,7 +4160,8 @@ class KisLive {
     return out;
   }
   view() {
-    return { state: this.state === 'off' ? 'off' : this.alive ? 'live' : 'rest', notice: this.noticeOn, hts: !!this.htsId, error: this.alive ? this.noticeError || null : this.error || null, last: this.lastAt ? M.isoKst(this.lastAt) : null };
+    const up = this.alive && [...this.codes.values()].some((x) => x.ok);   // 붙기만 하고 등록된 종목이 없으면 실시간이 아니다
+    return { state: this.state === 'off' ? 'off' : up ? 'live' : 'rest', notice: this.noticeOn, hts: !!this.htsId, error: up ? this.noticeError || null : this.error || null, last: this.lastAt ? M.isoKst(this.lastAt) : null };
   }
 }
 module.exports = { KisLive, hhmm, mins };
