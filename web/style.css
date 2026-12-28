@@ -1904,3 +1904,4 @@ footer { margin: 12px 0 8px; }
 .co-empty { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.55; }
 .mb-good { display: block; margin-top: 3px; color: var(--mint-strong); font-size: .8rem; line-height: 1.45; }
 #bench-since:empty { display: none; }
+.mb-recheck { margin: 0 0 10px; padding: 7px 11px; border-radius: 11px; background: var(--surface, #fff); color: var(--mint-strong); font-size: .86rem; line-height: 1.5; }

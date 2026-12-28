@@ -4571,17 +4571,31 @@ class SectorLab {
   // 받은 게 하나도 없으면 시간과 상관없이 1시간마다 받아 '지난 브리프'라도 보여 준다. 알림은 오늘 것만. 정보용(매매에는 안 쓴다).
   async briefTick() {
     const t = this.now(), today = M.dayKst(t), m = M.minuteKst(t), w = M.weekday(today);
-    if (this.s.brief?.day === today) return;
+    if (this.s.brief?.day === today) return this.#recheck(t, today, m);
     const inWin = w >= 1 && w <= 5 && m >= 7 * 60 + 20 && m <= 15 * 60 + 30;
     const key = inWin ? "nextBriefAt" : "nextBriefIdleAt";   // 창 안(10분)과 창 밖(1시간) 간격을 따로 센다
     if ((!inWin && this.s.brief) || t < (this[key] || 0)) return;
-    this[key] = t + (inWin ? 10 : 60) * 60e3;
+    this[key] = t + (!inWin ? 60 : m >= 8 * 60 + 30 && m <= 9 * 60 + 8 ? 2 : 10) * 60e3;   // 종목을 정하기 직전에는 자주
     try {
       const b = await this.brief();
       if (b?.v === 1 && b.day && (!this.s.brief || b.day > this.s.brief.day)) {
         this.s.brief = b; this.save(this.s);
         if (b.day === today) this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
       }
+      this.briefError = null;
+    } catch (e) { this.briefError = e.message; }
+  }
+  // 08:30 재확인(같은 날 두 번째 브리프, rev 2)이 올라오면 바꾼다. 종목은 09:10에 정하므로 09:08까지만 본다
+  async #recheck(t, today, m) {
+    const old = this.s.brief;
+    if (old.rev > 1 || m < 8 * 60 + 30 || m > 9 * 60 + 8 || t < (this.nextRecheckAt || 0)) return;
+    this.nextRecheckAt = t + 2 * 60e3;
+    try {
+      const b = await this.brief();
+      if (b?.v !== 1 || b.day !== today || !(b.rev > (old.rev || 1))) return;
+      this.s.brief = b; this.save(this.s);
+      const names = (b.changed || []).map((c) => b.pickNames?.[c] || c);
+      this.notify('8:30 재확인', (names.length ? `새로 들어온 종목: ${names.join('·')}. ` : '추천 5종목은 그대로예요. ') + (b.changeNote || ''));
       this.briefError = null;
     } catch (e) { this.briefError = e.message; }
   }
