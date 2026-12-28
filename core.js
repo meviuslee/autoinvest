@@ -4087,6 +4087,7 @@ class KisLive {
     if (h.tr_id === TICK && this.codes.has(h.tr_key)) Object.assign(this.codes.get(h.tr_key), { ok: false, c: null });
     this.error = this.said = msg || '한투 실시간 오류';
     if (/approval/i.test(msg)) { this.key = null; this.#drop(msg); } else if (/ALREADY IN USE/i.test(msg)) this.#drop('같은 키로 다른 곳이 접속해 있어요.', 20e3);
+    else if (h.tr_id === NOTICE && /htsid/i.test(msg)) { this.noticeError = '한투가 HTS ID가 틀렸다고 해요. 설정 → 폰 설정에서 고쳐 주세요.'; this.skip.set(NOTICE + this.htsId, Infinity); this.pend = null; this.#drop(this.noticeError, 1000); }   // 한투는 이 답 뒤에 접속을 끊는다: 먼저 끊고 알림만 빼고 바로 붙는다. ID를 고치면 엔진이 새로 뜬다
     else { if (h.tr_id === NOTICE) this.noticeError = msg; console.error('한투 실시간:', h.tr_id, msg); }
   }
   #data(s) {
