@@ -201,11 +201,14 @@
   const detailValues = node('div', 'ch-detail-values');
   priceDetail.append(detailTitle, detailValues);
   const priceLegend = node('div', 'ch-legend ch-price-legend');
+  const priceDuel = node('div'), assetDuel = node('div');   // 마왕 대 천사
+  priceDuel.hidden = assetDuel.hidden = true;
+  const duelNote = node('p', 'fine');
   const priceNote = node('p', 'fine');
   const delayNote = node('p', 'fine ch-delay', '시세는 1분쯤 늦을 수 있어요.');
   priceCard.append(
     instrumentsUI.element, quote, rangeUI.element, toolbar, priceWarning,
-    pricePlot.box, priceDetail, priceLegend, priceNote, delayNote
+    pricePlot.box, priceDuel, duelNote, priceDetail, priceLegend, priceNote, delayNote
   );
 
   const assetCard = node('article', 'card ch-card');
@@ -220,7 +223,7 @@
   const assetWarning = statusBox();
   const assetPlot = makePlot('asset');
   const assetNote = node('p', 'fine');
-  assetCard.append(assetHead, assetValue, assetWarning, assetPlot.box, assetNote);
+  assetCard.append(assetHead, assetValue, assetWarning, assetPlot.box, assetDuel, assetNote);
 
   const compareCard = node('article', 'card ch-card');
   const compareHead = node('div', 'section-head');
@@ -264,7 +267,7 @@
     const points = [];
     for (const item of list(source)) {
       if (!validDate(item?.date) || !finite(item.equity)) continue;
-      points.push({ time: parseTime(item.date), date: item.date, value: item.equity });
+      points.push({ time: parseTime(item.date), date: item.date, value: item.equity, nav: item.nav });
     }
     return sortedUnique(points);
   }
@@ -811,7 +814,7 @@
     for (const element of [quote, rangeUI.element, toolbar, delayNote]) element.hidden = !instrument;
     if (!instrument) {
       message(priceWarning, ''); message(priceNote, '');
-      priceLegend.hidden = priceDetail.hidden = true;
+      priceLegend.hidden = priceDetail.hidden = priceDuel.hidden = duelNote.hidden = true;
       clearPlot(pricePlot, state ? '지금 들고 있는 종목이 없어요. 사면 여기에 차트가 나와요.' : '불러오고 있어요.');
       return;
     }
@@ -846,6 +849,11 @@
     if (finite(data?.updatedAt)) {
       notes.push(`${dayLabel(dayKey(data.updatedAt))} ${clock(data.updatedAt)} 기준`);
     }
+    // 5일 차트에는 시가가 없어서 앞 가격과 견준다
+    const raw = range === '5d' ? UI.steps(source.map(bar => [bar.time, bar.c])) : source.map(bar => [bar.time, bar.o, bar.h, bar.l, bar.c]);
+    UI.duel(priceDuel, raw, true, `${code} ${range}`);
+    setText(duelNote, `${range === '5d' ? '오른 구간은 마왕, 내린 구간은 천사예요. 앞 가격보다 움직인 폭을' : '오른 봉은 마왕, 내린 봉은 천사예요. 봉 몸통 크기를'} 더해 견줬고, 수익률이나 오를 확률이 아니에요. 같은 편이 이어지면 부하가 따라와요.`);
+    duelNote.hidden = priceDuel.hidden;
     if (!source.length) {
       clearPlot(pricePlot, data ? '아직 표시할 시세가 없어요.' : loading(entry));
       message(priceNote, notes.join(' '));
@@ -891,6 +899,10 @@
 
     if (candle) {
       drawCandles(fragment, bars, x, y, step);
+      if (window.Devil) for (const i of UI.heroes(bars.map(bar => [0, bar.o, bar.h, bar.l, bar.c]))) {
+        const bar = bars[i], up = bar.c > bar.o;
+        fragment.append(Devil.mark(up, clamp(x(i), 11, bounds.right - 8), clamp(up ? y(bar.h) - 13 : y(bar.l) + 13, 10, bounds.bottom), 22));
+      }
     } else {
       const difference = latest.c - (range === '1d' && finite(previous) ? previous : source[0].c);
       const color = difference > 0 ? 'gain' : difference < 0 ? 'loss' : 'ch-flat';
@@ -901,6 +913,7 @@
         cx: round(x(bars.length - 1)), cy: round(y(latest.c)), r: 3.5,
         class: `chart-dot ${color}`
       }));
+      if (difference && window.Devil) fragment.append(Devil.mark(difference > 0, bounds.right - 11, clamp(y(latest.c) + (difference > 0 ? -17 : 17), 11, bounds.bottom), 24));
     }
 
     drawTrades(fragment, bars, x, y, candle, bounds);
@@ -915,7 +928,7 @@
     addTimeAxis(fragment, bars, x, bounds, 277, data.minute, range === '5d');
     const crosshair = svgNode('g', { 'aria-hidden': 'true' });
     fragment.append(crosshair);
-    const summary = `${instrument[2]} ${periods.find(item => item[0] === range)[1]} ` +
+    const summary = `${instrument[1]} ${periods.find(item => item[0] === range)[1]} ` +
       `${candle ? '캔들' : '선'} 차트. ${barTime(source[0], data.minute)} 종가 ${money(source[0].c)}, ` +
       `${barTime(latest, data.minute)} 종가 ${money(latest.c)}. ` +
       '차트를 누르거나 좌우 방향키로 시세와 거래량을 확인할 수 있어요.';
@@ -958,7 +971,7 @@
     if (comparison) {
       fragment.append(line(bounds.left, axis.y(0), bounds.right, axis.y(0), 'ch-reference ch-previous'));
     }
-    const seriesCount = comparison ? 3 : 1;
+    const seriesCount = first.values.length;
     for (let index = seriesCount - 1; index >= 0; index--) {
       const color = comparison ? `ch-series-${index}` : 'ch-series-0';
       const d = path(points, x, point => axis.y(point.values[index]));
@@ -970,6 +983,8 @@
         })
       );
     }
+    const move = !comparison && points.length > 1 ? last.values[0] - points.at(-2).values[0] : 0;
+    if (move && window.Devil) fragment.append(Devil.mark(move > 0, bounds.right - 11, clamp(axis.y(last.values[0]) + (move > 0 ? -17 : 17), 11, bounds.bottom), 24));
     addTimeAxis(fragment, points, x, bounds, 185, minute, false);
     const date = point => minute ? `${dayLabel(point.date)} ${clock(point.time)}` : dayLabel(point.date);
     const summary = comparison
@@ -989,6 +1004,7 @@
       ? (entry?.data?.points || []).filter(point => point.date === today)
       : history;
     message(assetWarning, warning(entry, '자산 기록'));
+    UI.duel(assetDuel, UI.steps(UI.levels(points)), true, equityRange);
     const latest = points.at(-1);
     setText(assetValue, money(state?.equity ?? latest?.value));
     if (!points.length) {
@@ -1038,11 +1054,11 @@
     }
 
     const prices = entries.map(entry => new Map(entry.data.bars.map(bar => [bar.date, bar.c])));
-    const common = [];
+    const common = [], useNav = history.every(point => point.nav > 0);   // 기준가가 있으면 그것으로: 입금·출금은 수익이 아니다
     for (const point of history) {
       const closes = prices.map(map => map.get(point.date));
       if (!closes.every(finite)) continue;
-      common.push({ time: point.time, date: point.date, values: [point.value, ...closes] });
+      common.push({ time: point.time, date: point.date, values: [useNav ? point.nav : point.value, ...closes] });
     }
     if (common.length < 2) {
       clearPlot(comparePlot, '같은 거래일의 자료가 이틀 이상 쌓이면 비교할 수 있어요.');

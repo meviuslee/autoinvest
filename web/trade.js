@@ -50,6 +50,7 @@
     $('tr-price').textContent = q ? won(q.c) : '—'; $('tr-rate').textContent = q ? pct(q.r) : ''; $('tr-rate').className = tone(q?.r);
     $('tr-src').textContent = UI.source(q);
     $('tr-chart').replaceChildren(...(q?.bars?.length > 1 ? [UI.candles(q.bars.slice(-130), { h: 130, label: `${pick.name} 1분봉` })] : []));
+    UI.duel($('tr-duel'), q?.bars?.slice(-130) || [], true, pick.code);
     for (const b of $('tr-side').children) b.setAttribute('aria-pressed', String(b.dataset.side === side));
     if (document.activeElement !== $('tr-qty')) $('tr-qty').value = String(qty);
     $('tr-max').textContent = q ? `최대 ${num(max)}주` : '최대';

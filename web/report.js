@@ -27,6 +27,17 @@
 
   function fact(dt, dd, cls) { const d = el('div'); d.append(el('dt', '', dt), el('dd', cls || '', dd)); return d; }
 
+  // 마왕과 천사의 한 줄 일기. 크게 벌거나 많이 사고판 날이라고 더 좋은 말을 하지 않는다
+  function diary(r) {
+    if (!window.Devil) return [];
+    const v = r.account?.today, n = (r.trades?.length || 0) + (r.top5?.fills?.length || 0) + (r.direct?.fills?.length || 0), i = +r.day.slice(-2) % 2;
+    const [a, b, mood] = !Number.isFinite(v) ? ['오늘도 끝! 수고했어.', '내일 또 보자.', 'calm'] : !n ? [['오늘은 낮잠 잘 잤다!', '나도 옆에서 잤어.', 'sleep'], ['사고판 게 없는 날도 좋아.', '쉬는 것도 작전이니까.', 'calm']][i]
+      : v > 0 ? [['기분 좋은 퇴근이다!', '들뜨지 말고 얼른 자자.', 'happy'], ['헤헤, 오늘은 내가 이겼어.', '내일은 내 차례야!', 'happy']][i] : v < 0 ? [['오늘은 좀 시무룩해…', '괜찮아. 규칙은 지켰잖아.', 'cry'], ['체력이 조금 깎였어.', '푹 쉬면 돼. 얼른 자자.', 'worry']][i] : ['제자리걸음이네.', '반반이니까 간식도 반반!', 'calm'];
+    const box = el('div', 'rp-diary');
+    for (const [svg, text] of [[Devil.svg(mood, '마왕'), a], [Devil.angel(mood === 'sleep' ? 'sleep' : 'happy', '천사'), b]]) { const d = el('div'), f = el('span', 'dv-box'); f.innerHTML = svg; d.append(f, el('p', '', text)); box.append(d); }
+    return [box];
+  }
+
   function render() {
     if (!reports.length) { box.hidden = false; $('rp-day').textContent = ''; $('rp-body').replaceChildren(el('p', 'muted small', '장이 끝나면(16시 무렵) 첫 리포트가 만들어져요.')); return; }
     box.hidden = false;
@@ -112,7 +123,7 @@
     }
     const more = el('details', 'fx-more'); more.open = open; more.append(el('summary', '', '체결 내역과 자세한 숫자'), ...body);
     more.addEventListener('toggle', () => { open = more.open; });
-    $('rp-body').replaceChildren(...head, more);
+    $('rp-body').replaceChildren(...head, more, ...diary(r));
   }
 
   $('rp-prev').onclick = () => { if (idx < reports.length - 1) { idx++; render(); } };

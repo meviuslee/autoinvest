@@ -416,6 +416,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.period === period));
     }
     chart($('equity-chart'), points, false);
+    UI.duel($('equity-duel'), UI.steps(UI.levels(points)), true, period);
   }
 
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -482,6 +483,8 @@
       svgNode('path', { d: path, class: 'chart-line' }),
       svgNode('circle', { cx: endX, cy: endY, r: 4, class: 'chart-dot' })
     );
+    const move = points.at(-1).equity - points.at(-2).equity;   // 마지막 날이 올랐으면 마왕, 내렸으면 천사
+    if (move) svg.append(Devil.mark(move > 0, endX - 10, Math.min(130, Math.max(11, endY + (move > 0 ? -16 : 16))), 22));
     const range = pair(node('span', '', `최저 ${format(min)}`), node('span', '', `최고 ${format(max)}`), 'chart-labels');
     const dates = pair(node('span', '', day(first.date)), node('span', '', day(last.date)), 'chart-labels');
     container.append(range, svg, dates);

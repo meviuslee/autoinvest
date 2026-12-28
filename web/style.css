@@ -1688,7 +1688,7 @@ button, .tag, .status, .target, .count, .bottom-nav button { font-weight: 700; l
 
 html, body, button, input, select, textarea, table, dialog { font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-synthesis: none; }
 body { letter-spacing: -.01em; font-weight: 500; }
-#mascot-say { font-family: "Jua", "Pretendard", sans-serif; font-weight: 400; letter-spacing: 0; }
+#mascot-say, .du-say, .rp-diary p { font-family: "Jua", "Pretendard", sans-serif; font-weight: 400; letter-spacing: 0; }
 /* 상품 설명 시트 */
 .tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tappable:active { background: var(--accent-soft, rgba(82,53,196,.08)); border-radius: 12px; }

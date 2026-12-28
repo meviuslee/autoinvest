@@ -35,7 +35,7 @@
         if (!p.exit) lines.push({ y: base * (1 + b.rules.tp), text: '+3% 익절', cls: 'tp' }, { y: base * (1 + b.rules.sl), text: '−2% 손절', cls: 'sl' });
         marks.push({ t: p.t, y: base, side: 'buy' }); if (p.exit) marks.push({ t: p.exitT, y: q.sold || p.exit, side: 'sell' });
       }
-      const wrap = el('span', 'fx-chart'); wrap.append(UI.candles(shown.length > 1 ? shown : bars, { lines, marks, label: `${name} 1분봉` })); li.append(wrap);
+      const wrap = el('span', 'fx-chart'); wrap.append(UI.candles(shown.length > 1 ? shown : bars, { lines, marks, label: `${name} 1분봉` })); li.append(wrap, UI.duel(el('span'), shown.length > 1 ? shown : bars));
     }
     if (!p && alt?.plain) {   // 못 산 종목: 가상으로 샀다면(주문 없음)
       const vr = (x) => (x ? (x.exit ? x.r : (now ?? x.last ?? x.entry) / x.entry - 1) : null), a = vr(alt.plain), c = alt.rb ? vr(alt.rb) : null;

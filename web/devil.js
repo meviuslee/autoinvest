@@ -26,15 +26,50 @@
     glasses: `<g ${L} fill="#fff" fill-opacity=".28"><circle cx="212" cy="208" r="36"/><circle cx="300" cy="208" r="36"/><path d="M247 202 q9 -8 18 0M176 200 L142 190M336 200 L370 190" fill="none"/></g>`,
     scope: `<g ${L} transform="rotate(-28 104 250)"><rect x="88" y="226" width="56" height="34" rx="8" fill="#8a5a2b"/><rect x="38" y="220" width="56" height="46" rx="8" fill="#c98a2e"/><rect x="4" y="212" width="40" height="62" rx="10" fill="#ffc933"/><path d="M12 224 v38" stroke="#fff" stroke-width="6"/></g><circle cx="106" cy="262" r="17" fill="#f04a4a" ${L}/>`,
     cap: `<g ${L}><path d="M178 116 Q256 84 334 116 L334 92 L178 92 Z" fill="#3f2f86"/><path d="M256 30 L388 76 L256 122 L124 76 Z" fill="#6b4fd8"/><path d="M256 76 L374 90 L374 136" fill="none" stroke="#ffc933" stroke-width="7"/><circle cx="374" cy="142" r="10" fill="#ffc933" stroke-width="5"/></g>`,
-    sword: `<g ${L}><path d="M92 226 L84 96 L104 62 L124 96 L116 226 Z" fill="#dfe6f2"/><path d="M104 84 V214" stroke="#9aa6bb" stroke-width="6"/><path d="M64 222 H144 L138 244 H70 Z" fill="#ffc933"/><circle cx="104" cy="262" r="18" fill="#f04a4a"/></g><path d="M152 160 Q256 126 360 160 L364 184 Q256 150 148 184 Z" fill="#6b4fd8" ${L}/><path d="M262 134 L246 156 H258 L250 174 L272 150 H259 Z" fill="#ffd84d"/>`,
+    blade: `<g ${L}><path d="M92 226 L84 96 L104 62 L124 96 L116 226 Z" fill="#dfe6f2"/><path d="M104 84 V214" stroke="#9aa6bb" stroke-width="6"/><path d="M64 222 H144 L138 244 H70 Z" fill="#ffc933"/><circle cx="104" cy="262" r="18" fill="#f04a4a"/></g>`,
+    band: `<path d="M152 160 Q256 126 360 160 L364 184 Q256 150 148 184 Z" fill="#6b4fd8" ${L}/><path d="M262 134 L246 156 H258 L250 174 L272 150 H259 Z" fill="#ffd84d"/>`,
     chest: `<g ${L}><path d="M82 380 Q82 346 118 346 H190 Q226 346 226 380 V396 H82 Z" fill="#b8742c"/><rect x="82" y="392" width="144" height="60" rx="6" fill="#d08a38"/><path d="M96 390 q14 -18 30 -4 q12 -16 30 0 q14 -14 34 4" fill="#ffd84d" stroke-width="6"/><rect x="140" y="386" width="28" height="32" rx="6" fill="#ffc933" stroke-width="6"/></g>`,
     scroll: `<g ${L}><path d="M66 150 H142 V272 H66 Z" fill="#fff3d6"/><rect x="54" y="136" width="100" height="24" rx="12" fill="#e9c98c"/><rect x="54" y="262" width="100" height="24" rx="12" fill="#e9c98c"/><path d="M82 182 H126M82 204 H126M82 226 H110" stroke="#a9793a" stroke-width="7"/></g><circle cx="146" cy="258" r="16" fill="#f04a4a" ${L}/>`,
     helmet: `<g ${L}><path d="M150 146 Q154 62 256 58 Q358 62 362 146 Z" fill="#ffc933"/><path d="M232 62 Q256 52 280 62 V138 H232 Z" fill="#ffdc6b"/><path d="M128 146 Q256 118 384 146 Q388 164 370 164 Q256 138 142 164 Q124 164 128 146 Z" fill="#f0ae1c"/></g>`,
   };
+  Object.assign(GEAR, {   // 보물 상자에서 나오는 꾸미기
+    santa: `<g ${L}><path d="M168 132 Q176 40 268 34 Q340 34 392 108 Q352 92 332 98 L346 132 Z" fill="#e5383f"/><circle cx="396" cy="118" r="20" fill="#fff"/><rect x="146" y="118" width="220" height="38" rx="19" fill="#fff"/></g>`,
+    flower: `<g ${L} stroke-width="6"><path d="M150 150 Q256 104 362 150" fill="none" stroke="#2f9f73" stroke-width="12"/>${[[166, 144, '#ff8fb1'], [210, 124, '#fff'], [256, 116, '#ffc933'], [302, 124, '#fff'], [346, 144, '#ff8fb1']].map(([x, y, c]) => `<circle cx="${x}" cy="${y - 12}" r="11" fill="${c}"/><circle cx="${x - 12}" cy="${y + 2}" r="11" fill="${c}"/><circle cx="${x + 12}" cy="${y + 2}" r="11" fill="${c}"/><circle cx="${x}" cy="${y - 2}" r="7" fill="#f0a020" stroke-width="4"/>`).join('')}</g>`,
+    shades: `<g ${L}><path d="M168 186 H248 L242 232 Q208 246 176 230 Z M264 186 H344 L336 230 Q304 246 270 232 Z" fill="#1c1530"/><path d="M244 192 H268" fill="none"/><path d="M182 198 L202 224M280 198 L300 224" stroke="#8f7be8" stroke-width="7"/></g>`,
+    stache: `<path d="M256 242 Q236 222 212 238 Q200 246 188 236 Q194 266 226 264 Q246 262 256 250 Q266 262 286 264 Q318 266 324 236 Q312 246 300 238 Q276 222 256 242 Z" fill="#4a2a14" ${L} stroke-width="5"/>`,
+    wand: `<g ${L}><path d="M104 262 L104 130" stroke="#8a5a2b" stroke-width="16"/><path d="M104 60 L118 96 L156 98 L126 122 L136 160 L104 138 L72 160 L82 122 L52 98 L90 96 Z" fill="#ffd84d"/><circle cx="104" cy="262" r="17" fill="#f04a4a"/></g>`,
+    bow: `<g ${L}><path d="M256 308 L206 284 V334 Z M256 308 L306 284 V334 Z" fill="#6b4fd8"/><circle cx="256" cy="308" r="13" fill="#ffc933"/></g>`,
+    scarf: `<g ${L}><path d="M168 290 Q256 330 344 290 L350 318 Q256 360 162 318 Z" fill="#2f9f73"/><path d="M206 332 L196 400 L238 402 L242 338 Z" fill="#4fc394"/></g>`,
+  });
+  const BACK = {   // 몸 뒤에 그린다
+    cape: `<path d="M176 280 Q256 250 336 280 L402 446 Q366 428 340 448 Q300 430 256 450 Q212 430 172 448 Q146 428 110 446 Z" fill="#6b4fd8" ${L}/>`,
+    wings: `<g fill="#fff" ${L}><path d="M172 290 Q96 210 84 300 Q92 296 100 304 Q88 330 104 342 Q114 334 122 340 Q130 366 176 344 Z"/><path d="M340 290 Q416 210 448 280 Q438 278 430 288 Q440 312 424 326 Q412 320 404 330 Q392 360 336 344 Z"/></g>`,
+  };
+  const LOOK = { sword: ['band', 'blade'] };   // 매매 화면 차림
   let n = 0;
   function svg(mood = 'calm', label = '', gear = '') {
     const m = FACE[mood] ? mood : 'calm', k = `dv${++n}-`;   // 그림마다 그라데이션 id를 따로: 숨은 탭의 같은 id를 가리키면 색이 안 나온다
-    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '마왕'}">${ART.replaceAll('dv-', k)}<g>${FACE[m]}</g>${SHINE}${GEAR[gear] || ''}</svg>`;
+    const wear = [].concat(gear || []).flatMap((g) => LOOK[g] || g), draw = (set) => wear.map((g) => set[g] || '').join('');
+    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '마왕'}">${draw(BACK)}${ART.replaceAll('dv-', k)}<g>${FACE[m]}</g>${SHINE}${draw(GEAR)}</svg>`;
   }
-  window.Devil = { svg };
+  // 꼬마 천사 = 같은 몸에 색만 바꾸고, 뿔·꼬리·박쥐 날개 대신 고리와 깃털 날개. 내린 봉(음봉)을 맡는다
+  const HEX = { '#ff8a80': '#ffffff', '#f2443f': '#d9ecff', '#c41f26': '#8fbcf0', '#d42f33': '#a9cdf5', '#e8393b': '#bcdcfb', '#ea3d3f': '#bcdcfb', '#f25a55': '#d9ecff', '#f04a4a': '#cfe5fd', '#ff9d8f': '#ffffff', '#4a1606': '#21406e' };
+  const ANGEL = ART.replace(/<path d="(?:M326 426|M462 432|M168 300|M344 300|M182 138|M330 138)[^>]*\/>/g, '').replace(/#[0-9a-f]{6}/g, (c) => HEX[c] || c);
+  const HALO = '<ellipse cx="256" cy="66" rx="62" ry="17" fill="none" stroke="#21406e" stroke-width="21"/><ellipse cx="256" cy="66" rx="62" ry="17" fill="none" stroke="#ffd84d" stroke-width="11"/><path d="M214 118 Q232 84 262 104 Q288 82 304 116 Q284 130 256 118 Q234 132 214 118 Z" fill="#ffe08a" stroke="#21406e" stroke-width="7" stroke-linejoin="round"/>';
+  const WINGS = BACK.wings.replaceAll('#2a0c05', '#21406e');
+  function angel(mood = 'calm', label = '', crown = false) {
+    const m = FACE[mood] ? mood : 'calm', k = `dv${++n}-`;
+    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '천사'}"><g transform="translate(-77 -112) scale(1.3)">${WINGS}</g>${ANGEL.replaceAll('dv-', k)}<g>${FACE[m]}</g>${HALO}${crown ? GEAR.crown : ''}</svg>`;
+  }
+  // 차트 위에 얹는 얼굴: 그림은 한 번만 만들어 두고 <use>로 불러 쓴다(1분봉은 2초마다 다시 그려서 가벼워야 한다)
+  const NS = 'http://www.w3.org/2000/svg', bank = document.createElementNS(NS, 'svg');
+  bank.setAttribute('width', 0); bank.setAttribute('height', 0); bank.setAttribute('aria-hidden', 'true'); bank.style.position = 'absolute';   // display:none이면 그라데이션 색이 사라진다
+  bank.innerHTML = `<symbol id="mk-up" viewBox="118 40 276 262">${ART.replaceAll('dv-', 'mku-')}${FACE.happy}</symbol><symbol id="mk-down" viewBox="118 40 276 262">${ANGEL.replaceAll('dv-', 'mkd-')}${FACE.happy}${HALO}</symbol>`;
+  document.body.append(bank);
+  function mark(up, x, y, size) {
+    const u = document.createElementNS(NS, 'use');
+    for (const [k, v] of Object.entries({ href: up ? '#mk-up' : '#mk-down', x: (x - size / 2).toFixed(1), y: (y - size / 2).toFixed(1), width: size, height: size, class: 'ch-face' })) u.setAttribute(k, v);
+    return u;
+  }
+  window.Devil = { svg, angel, mark };
 })();

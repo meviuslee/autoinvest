@@ -36,6 +36,7 @@
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
   <script src="/goal.js" defer></script>
+  <script src="/fx.js" defer></script>
   <script src="/game.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -109,8 +110,10 @@
           <strong id="total-return"></strong>
         </div>
         <div class="gm-stage">
-          <button type="button" id="mascot-face" class="gm-hero" aria-label="마왕 쓰다듬기"></button>
+          <button type="button" id="mascot-face" class="gm-hero" data-fx="own" aria-label="마왕 쓰다듬기"></button>
           <p id="mascot-say" aria-live="polite"></p>
+          <button type="button" id="gm-box" class="gm-box" data-fx="own"></button>
+          <button type="button" id="gm-sound" class="gm-sound"></button>
           <div id="gm-coins" class="gm-coins" aria-hidden="true"></div>
         </div>
         <button type="button" id="gm-plate" class="gm-plate" aria-label="마왕 상태창 열기">
@@ -162,6 +165,7 @@
           </div>
         </div>
         <div id="equity-chart" class="chart"></div>
+        <div id="equity-duel" hidden></div>
       </article>
 
       <article class="card">
@@ -302,6 +306,7 @@
           <p id="tr-src" class="muted small"></p>
           <p id="tr-error" class="form-error" role="alert" hidden></p>
           <div id="tr-chart"></div>
+          <div id="tr-duel" hidden></div>
           <div class="tr-qty"><label for="tr-qty">수량</label><button type="button" id="tr-max" class="tr-chip">최대</button><button type="button" id="tr-minus" aria-label="한 주 줄이기">−</button><input id="tr-qty" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><button type="button" id="tr-plus" aria-label="한 주 늘리기">+</button></div>
           <dl class="facts">
             <div><dt>주문 가격</dt><dd id="tr-limit"></dd></div>
