@@ -1630,15 +1630,13 @@ button, input, select {
 .theme-switch { width: 100%; }
 .theme-switch button { flex: 1; }
 
-/* 12/24d 귀여운 글씨: 제목·숫자·버튼은 주아체(앱 안에 들어 있는 글꼴, OFL), 긴 본문은 읽기 쉽게 기본 글꼴 */
+/* 글씨: 전체는 프리텐다드(12/28 사용자가 고름: 주아가 너무 둥글다고), 악마 말풍선만 주아. 둘 다 앱 안에 들어 있다(OFL). 금액·제목은 굵게, 설명은 보통 */
+@font-face { font-family: "Pretendard"; src: url("/pretendard.woff2") format("woff2"); font-weight: 45 920; font-display: swap; }
 @font-face { font-family: "Jua"; src: url("/jua.ttf") format("truetype"); font-display: swap; }
-h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .item-name strong,
-.return-row strong, .hero-split strong, button, .tag, .status, .target, .count, .bottom-nav button,
-.brand strong, #mascot-say, .lb-name strong, .lb-value strong, .da-vs-table {
-  font-family: "Jua", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
-  font-weight: 400; font-synthesis: none; letter-spacing: 0;
-}
-.hero .equity { font-weight: 400; letter-spacing: 0; }
+strong, b, h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .item-name strong,
+.return-row strong, .hero-split strong, .brand strong, .lb-name strong, .lb-value strong { font-weight: 800; letter-spacing: -.01em; }
+button, .tag, .status, .target, .count, .bottom-nav button { font-weight: 700; letter-spacing: -.01em; }
+.hero .equity { font-weight: 800; letter-spacing: -.01em; }
 
 /* 12/24d 총 평가금액 카드 = 앱 아이콘의 민트 배경 */
 .card.hero {
@@ -1647,7 +1645,7 @@ h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .i
   border-color: #7fd6ae;
   box-shadow: 0 2px 4px rgba(11,61,44,.08), 0 12px 28px rgba(31,127,92,.22);
 }
-.card.hero::before { background: linear-gradient(90deg, transparent, rgba(255,255,255,.9) 30%, rgba(242,68,63,.6) 70%, transparent); }
+.card.hero::before { background: linear-gradient(90deg, transparent, rgba(255,255,255,.9) 35%, rgba(126,231,186,.85) 70%, transparent); }
 .hero h1, .hero .return-row > span, .hero-split span { color: #23654c; }
 .hero .equity, .hero .hero-split strong { color: #0b3d2c; }
 .hero .hero-split, .hero .hero-split > div + div { border-color: rgba(11,61,44,.18); }
@@ -1676,7 +1674,7 @@ h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .i
 /* 모의 vs 가상 */
 .da-vs .facts { margin-bottom: 10px; }
 .da-vs-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
-.da-vs-table th { color: var(--muted); font-weight: 400; text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.da-vs-table th { color: var(--muted); font-weight: 500; text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .da-vs-table td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .da-vs-table th:first-child, .da-vs-table td:first-child { text-align: left; }
 .da-face { width: 48px; height: 48px; }
@@ -1688,9 +1686,9 @@ h1, h2, h3, .page-title, .equity, .week-value, .facts dd, .item-value strong, .i
 .pi-line b { display: block; color: var(--muted); font-size: .78rem; font-weight: 600; margin-bottom: 1px; }
 .pi-note { margin: 4px 0 0; color: var(--subtle); font-size: .76rem; }
 
-/* 12/24f 글씨 전체를 주아체로(사용자 요청). 굵기는 한 가지라 가짜 굵게를 끈다 */
-html, body, button, input, select, textarea, table, dialog { font-family: "Jua", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-synthesis: none; }
-body { letter-spacing: 0; }
+html, body, button, input, select, textarea, table, dialog { font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-synthesis: none; }
+body { letter-spacing: -.01em; font-weight: 500; }
+#mascot-say { font-family: "Jua", "Pretendard", sans-serif; font-weight: 400; letter-spacing: 0; }
 /* 상품 설명 시트 */
 .tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tappable:active { background: var(--accent-soft, rgba(82,53,196,.08)); border-radius: 12px; }
@@ -1705,7 +1703,7 @@ body { letter-spacing: 0; }
 .pi-head span { color: var(--muted); font-size: .85rem; }
 .pi-close { min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: var(--line); color: var(--text); font-size: 1rem; }
 .pi-sheet .pi-line { margin: 0 0 10px; font-size: .95rem; line-height: 1.6; }
-.pi-sheet .pi-line b { display: block; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.pi-sheet .pi-line b { display: block; color: var(--muted); font-size: .8rem; font-weight: 500; }
 
 .da-why { margin: 4px 0 10px; padding: 9px 12px; border-radius: 12px; background: var(--accent-soft, rgba(82,53,196,.08)); color: var(--text); font-size: .92rem; line-height: 1.45; }
 
@@ -1744,13 +1742,13 @@ footer { margin: 12px 0 8px; }
 .mix-list li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .mix-list li:last-child { border-bottom: 0; }
 .mix-name { display: grid; grid-template-columns: 12px 1fr; column-gap: 8px; align-items: center; min-width: 0; }
-.mix-name strong { font-size: 1rem; font-weight: 400; }
+.mix-name strong { font-size: 1rem; font-weight: 800; }
 .mix-name small { grid-column: 2; color: var(--muted); font-size: .76rem; line-height: 1.35; }
 .mix-dot { width: 10px; height: 10px; border-radius: 3px; }
 .mix-val { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex: none; }
-.mix-val strong { font-size: 1rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mix-val strong { font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mix-val small { color: var(--muted); font-size: .76rem; white-space: nowrap; }
-.mix-val b { font-weight: 400; }
+.mix-val b { font-weight: 800; }
 
 /* 리포트 행 (12/25) */
 .rp-stats { margin-bottom: 8px; }
@@ -1763,7 +1761,7 @@ footer { margin: 12px 0 8px; }
 .rp-rows { list-style: none; margin: 0; padding: 0; }
 .rp-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 0; font-size: .88rem; line-height: 1.45; }
 .rp-rows li + li { border-top: 1px dashed var(--line); }
-.rp-r { font-weight: 400; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.rp-r { font-weight: 800; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .rp-s { grid-column: 1 / -1; margin-top: 2px; color: var(--muted); font-size: .76rem; }
 .rp-empty { margin: 2px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
 .rp-mood { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--mint-soft); }
@@ -1840,9 +1838,9 @@ footer { margin: 12px 0 8px; }
 .mb-picks .tappable:active { background: transparent; }
 .segments.sx-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0 6px; }
 .sx-tabs button[aria-pressed="true"] { outline: none; }
-.cl-table th { color: var(--muted); font-weight: 400; }
+.cl-table th { color: var(--muted); font-weight: 500; }
 .cl-table tbody tr:last-child td, .da-vs-table tr:last-child td { border-bottom: 0; }
-.rp-hr b { font-weight: 400; }
+.rp-hr b { font-weight: 800; }
 .rp-notes { background: var(--soft); }
 .lab-note { margin: 4px 4px 0; }
 /* 문단 바로 뒤에 숫자 줄이 붙지 않게 · 링크색 · 접기 화살표 통일 */
@@ -1875,27 +1873,27 @@ footer { margin: 12px 0 8px; }
 /* 장타·단타 비교 카드(versus.js)와 리포트 A안 */
 .vs-q { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .vs-q:first-child { padding-top: 2px; }
-.vs-q h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 400; }
+.vs-q h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 800; }
 .vs-row { display: grid; grid-template-columns: 8.4em 1fr auto; align-items: center; gap: 9px; min-height: 26px; font-size: .88rem; }
-.vs-row b { min-width: 4.6em; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vs-row b { min-width: 4.6em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vs-track { position: relative; height: 12px; }
 .vs-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--line-strong, #c9c4d6); }
 .vs-track i.day, .rp-two .day::before { background: #1fa37a; } .vs-track i.long, .rp-two .long::before { background: #6b4fd8; } .rp-two .own::before { background: #f0a020; }
 .vs-say { margin: 8px 0 0; padding: 7px 11px; border-radius: 11px; background: var(--soft, #f1eff6); font-size: .88rem; }
 .vs-say.good { background: var(--mint-soft); color: var(--mint-strong); }
 #bench-verdict.vs-note { margin: 12px 0 0; padding: 8px 11px; border-radius: 11px; background: var(--warning-soft); color: var(--warning); font-size: .86rem; }
-.rp-mood .rp-big { font-size: 1.08rem; } .rp-mood .rp-big b { font-weight: 400; }
+.rp-mood .rp-big { font-size: 1.08rem; } .rp-mood .rp-big b { font-weight: 800; }
 .rp-tiny { margin: 6px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; } .rp-mood .rp-tiny { margin: 2px 0 0; color: var(--muted); font-size: .84rem; }
 .rp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px; }
 .rp-two > div { position: relative; padding: 12px 12px 12px 18px; border-radius: 15px; background: var(--soft, #f1eff6); overflow: hidden; }
 .rp-two > div::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
-.rp-two span { display: block; color: var(--muted); font-size: .8rem; } .rp-two strong { display: block; font-size: 1.12rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.rp-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 6px; } .rp-title h3 { margin: 0; font-size: 1.02rem; font-weight: 400; }
-.rp-why { list-style: none; margin: 0; padding: 0; } .rp-why li { position: relative; padding: 4px 0 4px 17px; font-size: .92rem; line-height: 1.5; } .rp-why li::before { content: ''; position: absolute; left: 3px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: #1fa37a; } .rp-why b { font-weight: 400; white-space: nowrap; }
+.rp-two span { display: block; color: var(--muted); font-size: .8rem; } .rp-two strong { display: block; font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rp-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 6px; } .rp-title h3 { margin: 0; font-size: 1.02rem; font-weight: 800; }
+.rp-why { list-style: none; margin: 0; padding: 0; } .rp-why li { position: relative; padding: 4px 0 4px 17px; font-size: .92rem; line-height: 1.5; } .rp-why li::before { content: ''; position: absolute; left: 3px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: #1fa37a; } .rp-why b { font-weight: 800; white-space: nowrap; }
 .rp-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; } .rp-three .fx-stat, .rp-three .fx-stat:first-child { background: var(--soft, #f1eff6); } .rp-three .fx-stat:first-child span { color: var(--muted); }
 .rp-facts { margin-top: 10px; }
 /* 종목 설명 시트: 호재·악재 */
-.co-h { display: flex; align-items: center; gap: 7px; margin: 16px 0 6px; font-size: 1rem; font-weight: 400; } .co-h small { margin-left: auto; color: var(--muted); font-size: .76rem; }
+.co-h { display: flex; align-items: center; gap: 7px; margin: 16px 0 6px; font-size: 1rem; font-weight: 800; } .co-h small { margin-left: auto; color: var(--muted); font-size: .76rem; }
 .co-h::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: #1fa37a; } .co-h.bad::before { background: #e08a1e; } .co-h.etc::before { background: var(--muted); }
 .co-list { list-style: none; margin: 0; padding: 0; } .co-list li + li { border-top: 1px solid var(--line); }
 .co-list a { display: block; padding: 9px 0; color: var(--text); text-decoration: none; font-size: .92rem; line-height: 1.45; } .co-list small { display: block; margin-top: 2px; color: var(--muted); font-size: .76rem; }

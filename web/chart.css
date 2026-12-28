@@ -493,7 +493,7 @@
 @media (prefers-color-scheme: dark) { .ch-card { --ch-tertiary: #ffb066; } }
 /* 기록이 없을 때 빈 차트 높이를 남기지 않는다 */
 .ch-empty { min-height: 0; padding: 14px 10px; text-align: center; line-height: 1.5; }
-.ch-asset-value { margin-bottom: 6px; font-weight: 400; }
+.ch-asset-value { margin-bottom: 6px; font-weight: 800; }
 /* 12/25: 칸을 똑같이 나누고 줄을 맞춘다 */
 .ch-instruments { grid-template-columns: 1fr 1fr; }
 .ch-instruments button { min-height: 54px; padding-block: 6px; }
