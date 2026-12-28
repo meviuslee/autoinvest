@@ -343,12 +343,24 @@ async function chart(code, range) {
   return { ...out, updatedAt: M.isoKst(r.at), delayed: r.delayed || d.delayed, bars };
 }
 
-// 지금 체결가(분봉은 1~3분 늦다). 여러 종목을 한 번에. [{ code, c, r(어제 종가 대비) }]
+// 지금 체결가(분봉은 1~3분 늦다) → { data: [{ code, c, r(어제 종가 대비), at(체결 시각 ISO) }], at(ms) }
+// 먼저 실시간 주소(앱 2.9.1부터 허용), 안 되면 종목별 주소(길면 1분쯤 늦다). 주소는 폰 앱이 허용한 곳(EngineHub ALLOW)이어야 한다.
 function parseQuotes(text) {
-  const n = (x) => +String(x ?? '').replace(/,/g, '');
-  return (JSON.parse(text).datas || []).map((x) => ({ code: x.itemCode, c: price(n(x.closePrice)), r: +(n(x.fluctuationsRatio) / 100).toFixed(6), day: String(x.localTradedAt || '').slice(0, 10) })).filter((x) => x.c && Number.isFinite(x.r));
+  const n = (x) => +String(x ?? '').replace(/,/g, ''), j = JSON.parse(text);
+  return (j.datas || [j]).map((x) => ({ code: x.itemCode, c: price(n(x.closePrice)), r: +(n(x.fluctuationsRatio) / 100).toFixed(6), at: String(x.localTradedAt || '') }))
+    .filter((x) => x.c && Number.isFinite(x.r));
 }
-const quotes = (codes) => { const k = [...codes].sort().join(); return cached(`q:${k}`, 5e3, async () => parseQuotes(await get(`https://polling.finance.naver.com/api/realtime/domestic/stock/${k}`))); };
+async function quotes(codes) {
+  const k = [...codes].sort();
+  try {
+    const q = await cached(`q:${k.join()}`, 5e3, async () => parseQuotes(await get(`https://polling.finance.naver.com/api/realtime/domestic/stock/${k.join()}`)));
+    if (!q.delayed) return q;
+  } catch { /* 옛 앱은 이 주소가 막혀 있다 */ }
+  const got = await Promise.all(k.map((c) => cached(`q1:${c}`, 5e3, async () => parseQuotes(await get(`https://m.stock.naver.com/api/stock/${c}/basic`))).catch(() => null)));
+  const data = got.filter((x) => x && !x.delayed).flatMap((x) => x.data);
+  if (!data.length) throw new Error('체결가를 못 받았어요');
+  return { data, at: Math.min(...data.map((x) => Date.parse(x.at) || 0)) || Date.now(), delayed: false };   // 늦은 주소는 체결 시각을 그대로 보여 준다
+}
 
 // 장중 총 평가금액 기록(최근 10거래일). 매매 기록과 다른 파일에 두어, 이 파일이 깨져도 매매에 영향이 없다.
 class EquityLog {
@@ -5656,7 +5668,7 @@ function makeFocus() {
     },
     price: async (code) => {   // 오늘 체결된 가격만
       const q = await quotes([...new Set([...focusBook.s.codes, code])]), x = q.data.find((y) => y.code === code);
-      return !q.delayed && x?.day === M.dayKst() ? x.c : null;
+      return !q.delayed && x?.at.slice(0, 10) === M.dayKst() ? x.c : null;
     },
     state: readJson(F.focus), save: (s) => writeJson(F.focus, s),
   });
