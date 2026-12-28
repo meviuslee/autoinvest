@@ -1,59 +1,71 @@
-// 단타 탭 '단일종목 top5 모의계좌' 카드: 그날 오를 만한 종목 5개(업종 무관)를 장 초반에 사고파는 실험(/api/focus).
+// 매매 탭 'top5' 화면: 그날 오를 만한 종목 5개(업종 무관)를 장 초반에 사고파는 자동 매매. 종목마다 한투 실시간 1분봉과 산 곳·판 곳을 그린다.
 (() => {
   'use strict';
   const box = document.getElementById('fx-card');
   if (!box) return;
-  const $ = (id) => document.getElementById(id);
-  const won = (v) => Number.isFinite(v) ? `${Math.round(v).toLocaleString('ko-KR')}원` : '—';
-  const pct = (v) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) * 100).toFixed(2)}%` : '—';
-  const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el, won, swon, pct, tone, kst, today, mins } = UI, $ = (id) => document.getElementById(id);
   const hm = (t) => t ? `${t.slice(0, 2)}:${t.slice(2)}` : '';
+  const dayName = (d) => !d || d === today() ? '오늘' : d.slice(5).replace('-', '.');   // 쉬는 날에는 마지막 거래일 날짜로 부른다
 
-  const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  const dayName = (d) => !d || d === kst() ? '오늘' : d.slice(5).replace('-', '.');   // 쉬는 날에는 마지막 거래일 날짜로 부른다
-
-  // acct: 실제 모의계좌 { avg 산 평균가, sold 판 평균가, q 지금 시세 }
-  function stock(code, p, names, late, from, alt, acct) {
-    const li = el('li', 'tappable'); li.dataset.code = code; li.dataset.name = names[code] || '';
-    li.tabIndex = 0; li.setAttribute('role', 'button');
-    const st = !p ? [late ? (alt?.plain ? '안 삼 · 상승 신호 없음' : '안 삼 · 시세 없음(휴장일 등)') : '09:30까지 상승 신호 기다리는 중', 'muted'] : !p.exit ? [`${hm(p.t)} 매수 · 보유 중`, 'muted'] : [`${hm(p.t)} 매수 → ${hm(p.exitT)} ${p.why}`, tone(p.r)];
-    const { avg, sold, q } = acct, now = q?.c ?? p?.last;
-    const r = !p ? null : avg && (p.exit ? sold : now) ? (p.exit ? sold : now) / avg - 1 : p.exit ? p.r : (now ?? p.entry) / p.entry - 1;
-    li.append(el('span', 'fx-name', names[code] || code), el('span', 'fx-r ' + tone(r), p ? pct(r) : '—'),
-      el('span', 'fx-from', from === '브리프' ? '브리프 추천' : from || ''), el('span', 'fx-state ' + st[1], st[0]));
-    if (q || p) {   // 한투 관심종목 화면과 같은 숫자: 현재가와 어제 종가 대비
+  function stateOf(p, late, alt, q) {
+    if (!p) return [late ? (alt?.plain ? '안 삼 · 상승 신호 없음' : '안 삼') : '09:30까지 상승 신호 기다리는 중', 'muted'];
+    if (p.missed || p.exit && !q.real) return ['못 삼', 'muted'];
+    if (p.exit && q.held) return [`${hm(p.exitT)} ${p.why} · 파는 중`, tone(p.r)];
+    if (p.exit) return [`${hm(p.t)} 매수 → ${hm(p.exitT)} ${p.why}`, tone(p.r)];
+    return [q.real ? `${hm(p.t)} 매수 · 보유 중` : `${hm(p.t)} 신호 · 체결 기다리는 중`, 'muted'];
+  }
+  // q: { avg 산 평균가, sold 판 평균가, held 보유 수량, now 지금 시세 }
+  function stock(code, v, q, late) {
+    const b = v.book, p = b.pos?.[code], alt = b.alt?.[code], from = b.from?.[code], name = b.names?.[code] || code, bars = v.bars?.[code] || [];
+    const li = el('li', 'tappable'); li.dataset.code = code; li.dataset.name = name; li.tabIndex = 0; li.setAttribute('role', 'button');
+    const st = stateOf(p, late, alt, q), now = q.now?.c ?? p?.last, base = q.avg || p?.entry, end = p?.exit && !q.held ? q.sold || p.exit : now;
+    const r = !p || p.missed || !q.real ? null : q.gain ? q.gain.r : base && end ? end / base - 1 : p.r, w = q.gain ? q.gain.won : q.held && base && now ? (now - base) * q.held : null, hr = now / base - 1;   // w 나눠 판 것까지, hr 남은 주식만
+    li.append(el('span', 'fx-name', name), el('span', 'fx-r ' + tone(r), r !== null && Number.isFinite(w) ? `${swon(w)} (${pct(r)})` : pct(r)), el('span', 'fx-from', from === '브리프' ? '브리프 추천' : from || ''), el('span', 'fx-state ' + st[1], st[0]));
+    if (q.now || p) {   // 한투 관심종목 화면과 같은 숫자: 현재가와 어제 종가 대비
       const line = el('span', 'fx-now');
-      if (q) line.append(`지금 ${won(q.c)} · 어제보다 `, el('b', tone(q.r), pct(q.r)));
-      if (p) line.append(`${q ? ' · ' : ''}${avg ? `산 가격 ${won(avg)}` : `신호 가격 ${won(p.entry)}`}`);
+      if (q.now) line.append(`지금 ${won(q.now.c)} · 어제보다 `, el('b', tone(q.now.r), pct(q.now.r)));
+      if (p && (q.real || !p.exit)) line.append(`${q.now ? ' · ' : ''}${q.avg ? `산 가격 ${won(q.avg)}` : `신호 가격 ${won(p.entry)}`}`);
       li.append(line);
     }
+    if (p?.missed) li.append(el('span', 'fx-alt', p.missed));
+    if (bars.length > 1) {
+      const shown = p?.exit || late ? bars.filter((x) => x[0] <= '1110') : bars.slice(-130), lines = [], marks = [];
+      if (p && q.real) {
+        lines.push({ y: base, text: '산 가격', cls: 'base' });
+        if (!p.exit) lines.push({ y: base * (1 + b.rules.tp), text: '+3% 익절', cls: 'tp' }, { y: base * (1 + b.rules.sl), text: '−2% 손절', cls: 'sl' });
+        marks.push({ t: p.t, y: base, side: 'buy' }); if (p.exit) marks.push({ t: p.exitT, y: q.sold || p.exit, side: 'sell' });
+      }
+      const wrap = el('span', 'fx-chart'); wrap.append(UI.candles(shown.length > 1 ? shown : bars, { lines, marks, label: `${name} 1분봉` })); li.append(wrap);
+    }
     if (!p && alt?.plain) {   // 못 산 종목: 가상으로 샀다면(주문 없음)
-      const vr = (v) => (v ? (v.exit ? v.r : (now ?? v.last ?? v.entry) / v.entry - 1) : null), a = vr(alt.plain), b = alt.rb ? vr(alt.rb) : null;
+      const vr = (x) => (x ? (x.exit ? x.r : (now ?? x.last ?? x.entry) / x.entry - 1) : null), a = vr(alt.plain), c = alt.rb ? vr(alt.rb) : null;
       const line = el('span', 'fx-alt', '가상 · 그냥 샀다면 ');
-      line.append(el('b', tone(a), pct(a)), ' · 반등 때 샀다면 ', alt.rb ? el('b', tone(b), pct(b)) : '신호 없음');
+      line.append(el('b', tone(a), pct(a)), ' · 반등 때 샀다면 ', alt.rb ? el('b', tone(c), pct(c)) : '신호 없음');
       li.append(line);
+    }
+    if (q.held && v.open && !p?.exit) {
+      const s = el('button', 'fx-sell', '지금 모두 팔기'); s.type = 'button';
+      s.onclick = () => UI.ask({ title: `${name}, 지금 팔까요?`, kind: 'sell', action: `${q.held}주 모두 매도`, rows: [['지금 가격', won(now)], ['산 가격', won(base)], ['지금 손익', `${swon((now - base) * q.held)} (${pct(hr)})`, tone(hr)]],
+        note: '걸어 둔 +3% 매도 주문을 취소하고 바로 팔아요. 오늘은 다시 사지 않아요.', run: async () => { await UI.call('/api/trade', { side: 'sell', code, qty: q.held, price: 0, sleeve: 'top5', nonce: nonce() }, 40e3); UI.toast(`${name} 매도 주문을 냈어요.`); } });
+      li.append(s);
     }
     return li;
   }
+  const nonce = UI.nonce = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
   // 장 전: 오늘 브리프가 고른 후보와 이유. 09:10에 엔진이 정하면 그 목록으로 바뀐다(엔진도 같은 브리프를 먼저 쓴다)
   function plan(b) {
-    const m = window.Brief, t = new Date(Date.now() + 9 * 3600e3);
-    if (m?.day !== kst() || !m.picks?.length || (b.day === kst() && b.codes?.length) || t.getUTCHours() * 60 + t.getUTCMinutes() > 9 * 60 + 30) return null;
-    return m;
+    const m = window.Brief;
+    return m?.day !== today() || !m.picks?.length || (b.day === today() && b.codes?.length) || mins() > 9 * 60 + 30 ? null : m;
   }
   function planList(m) {
     const ul = el('ul', 'fx-list');
     for (const c of m.picks) {
-      const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name;
-      li.tabIndex = 0; li.setAttribute('role', 'button');
+      const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name; li.tabIndex = 0; li.setAttribute('role', 'button');
       li.append(el('span', 'fx-name', name), el('span', 'fx-state muted', '09:10부터 확인'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
     }
     return ul;
   }
-
-  let last = null;
   function waiting() {
     const p = el('div', 'fx-wait dv-empty'), d = el('span', 'dv-box');
     if (window.Devil) d.innerHTML = Devil.svg('sleep', '기다리는 마왕');
@@ -61,70 +73,87 @@
     return p;
   }
 
+  // 한투와 어떻게 이어져 있는지
+  function link(v) {
+    const L = v.live || {}, n = $('fx-live'), m = mins(), hours = m >= 540 && m <= 930 && kst().getUTCDay() % 6;
+    n.className = `live-line ${!hours ? 'idle' : L.state === 'live' ? 'on' : 'rest'}`;
+    n.replaceChildren(el('i'), el('span', '', !hours ? '장이 열리면 한투 실시간 시세를 받아요' : L.state === 'live' ? `한투 실시간 · ${UI.clock(L.last)}` : L.state === 'off' ? '한투 조회로 받는 중 · 새 앱(2.10.0)을 설치하면 실시간으로 바뀌어요' : '한투 조회로 받는 중 · 실시간 다시 연결하고 있어요'));
+    const tip = $('fx-hts'); tip.hidden = L.state === 'off' || !!L.notice || !!(L.hts && !L.error);
+    tip.textContent = L.hts ? `체결 알림을 못 받고 있어요: ${L.error}` : '설정 → 폰 설정에 한투 HTS ID를 넣으면 체결이 바로 반영돼요. 없으면 1분마다 확인해요.';
+  }
+  // 닿은 가격과 실제 체결 가격 차이
+  function slip(x) {
+    const list = (x?.slip || []).slice(0, 12), out = $('fx-slip');
+    if (!list.length) { out.replaceChildren(el('p', 'muted small', '주문이 체결되면 신호 가격과 실제 체결 가격의 차이를 여기에 적어요.')); return; }
+    const tb = el('table', 'da-vs-table'), hd = el('tr'); for (const h of ['종목', '신호', '체결', '차이', '걸린 시간']) hd.append(el('th', '', h)); tb.append(hd);
+    const names = { ...UI.focus.book?.names, ...Object.fromEntries([...(x.held || []), ...(x.direct?.held || [])].map((h) => [h.code, h.name])) };
+    for (const s of list) {
+      const tr = el('tr'), cost = -s.diff;   // +면 신호보다 유리하게, −면 불리하게 체결
+      tr.append(el('td', '', `${names[s.code] || s.code} ${s.side === 'buy' ? '매수' : s.why || '매도'}`), el('td', '', UI.num(s.touch)), el('td', '', UI.num(s.fill)), el('td', tone(cost), pct(cost)), el('td', '', `${Math.max(0, (s.doneAt - s.touchAt) / 1000).toFixed(1)}초`)); tb.append(tr);
+    }
+    out.replaceChildren(tb, el('p', 'muted small', '차이가 −면 신호가 난 가격보다 불리하게 체결된 거예요.'));
+  }
+
   function render(v) {
-    const b = v.book, x = v.exec; last = v;
-    if (!b) { box.hidden = true; return; }
-    box.hidden = false;
+    const b = v.book, x = v.exec;
+    box.hidden = !b; if (!b) return;
+    link(v);
     const pl = plan(b), ts = Date.parse(pl?.generatedAt), at = Number.isFinite(ts) ? new Date(ts + 9 * 3600e3).toISOString().slice(11, 16) : '';
-    const early = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16) < '09:10';   // 09:10부터는 엔진 안내(재시도 등)를 먼저 보여 준다
     const why = $('fx-why'), halt = x?.halted || x?.paused;
-    const text = pl && early && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:10~09:30에 오르는 종목만 사요.` : b.note || x?.why;
+    const text = pl && mins() < 550 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:10~09:30에 오르는 종목만 사요.` : b.note || x?.why;   // 09:10부터는 엔진 안내를 먼저
     why.hidden = !text; why.textContent = text || '';
-    const live = v.quotes?.items || {};
-    // 60초마다 읽는 잔고 대신 지금 시세로 평가(보유 종목 시세가 다 있을 때만)
-    const value = x?.held?.length && Number.isFinite(x.cash) && x.held.every((h) => live[h.code]) ? x.cash + x.held.reduce((a, h) => a + h.qty * live[h.code].c, 0) : x?.value;
-    const acct = (code) => {
-      const fs = (x?.fills || []).filter((f) => f.day === b.day && f.code === code), mean = (side) => { const g = fs.filter((f) => f.side === side), n = g.reduce((a, f) => a + f.qty, 0); return n ? g.reduce((a, f) => a + f.qty * f.price, 0) / n : null; };
-      return { avg: x?.held?.find((h) => h.code === code)?.avgPrice || mean('buy'), sold: mean('sell'), q: live[code] };
-    };
     const on = x && !x.off, days = on ? [...(x.days || [])] : [];
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
-    if (value !== x?.value && x.today?.day === kst()) { const i = days.findIndex((d) => d.day === x.today.day); if (i >= 0) days[i] = { ...days[i], end: value }; }
-    const ret = (d) => (d?.start > 0 && Number.isFinite(d.end) ? (d.end - (d.in || 0)) / d.start - 1 : null);
-    const rets = days.map(ret).filter(Number.isFinite);
-    const cum = rets.reduce((a, r) => a * (1 + r), 1) - 1, today = on ? ret(days.find((d) => d.day === x.today?.day)) : null;
-    const stat = (k, v, c) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', v)); return d; };
-    $('fx-sum').replaceChildren(stat('평가금액', x && !x.off && x.start ? won(value) : '—'), stat(dayName(on && x.today?.day), pct(today), tone(today)), stat('누적', rets.length ? pct(cum) : '—', tone(cum)));
-    if (window.Devil) $('fx-face').innerHTML = Devil.svg(!Number.isFinite(today) ? 'sleep' : today > 0.002 ? 'happy' : today < -0.002 ? 'cry' : 'calm', 'top5 오늘 기분');
+    const now = on ? UI.dayRet(days.find((d) => d.day === x.today?.day)) : null;
+    const stat = (k, t, c, w) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', t)); if (Number.isFinite(w)) d.append(el('small', c || '', swon(w))); return d; };
+    $('fx-sum').replaceChildren(stat('평가금액', on && x.start !== null ? won(x.value) : '—'), stat(dayName(on && x.today?.day), pct(now), tone(now), on ? UI.dayWon(x.today) : null), stat('누적', on ? pct(x.ret) : '—', on ? tone(x.ret) : '', on ? x.won : null));
+    if (window.Devil) { const mood = !Number.isFinite(now) ? 'sleep' : now > 0.002 ? 'happy' : now < -0.002 ? 'cry' : 'calm', f = $('fx-face'); if (f.dataset.mood !== mood) { f.dataset.mood = mood; f.innerHTML = Devil.svg(mood, 'top5 오늘 기분'); } }
     const basis = $('fx-basis');
-    basis.textContent = b.sector ? `${dayName(b.day)} 고른 방식 · ${b.sector.replace(/브리프 (\d+)/, '브리프 추천 $1').replace(/장 초반 강세 (\d+)/, '장 초반 강세 $1')}종목`.replace(/(\d+) · /, '$1종목 · ') : '';
-    if (pl) basis.textContent = `오늘의 후보 · 브리프 추천 ${pl.picks.length}종목${pl.picks.length < 5 ? ` · 남은 ${5 - pl.picks.length}자리는 09:10에 채워요` : ''}`;
-    if (v.quotes) basis.textContent += `${basis.textContent ? ' · ' : ''}시세 ${v.quotes.at.slice(11, 19)}`;
+    basis.textContent = pl ? `오늘의 후보 · 브리프 추천 ${pl.picks.length}종목${pl.picks.length < 5 ? ` · 남은 ${5 - pl.picks.length}자리는 09:10에 채워요` : ''}`
+      : b.sector ? `${dayName(b.day)} 고른 방식 · ${b.sector.split(' · ').map((s) => s.replace(/^브리프 /, '브리프 추천 ') + '종목').join(' · ')}` : '';
     basis.hidden = !basis.textContent;
-    const k = new Date(Date.now() + 9 * 3600e3), late = b.day < k.toISOString().slice(0, 10) || k.getUTCHours() * 60 + k.getUTCMinutes() > 9 * 60 + 30;   // 09:30이 지나면 못 산 종목
-    const list = el('ul', 'fx-list');
-    for (const code of b.codes || []) list.append(stock(code, b.pos?.[code], b.names || {}, late, b.from?.[code], b.alt?.[code], acct(code)));
-    $('fx-today').replaceChildren(pl ? planList(pl) : b.codes?.length ? list : waiting());
-    if (!pl && b.codes?.length) $('fx-today').append(el('p', 'muted small', '오른쪽 큰 숫자는 산 가격 대비 내 수익률(수수료 전)이에요. 한투 관심종목의 등락률은 ‘어제보다’와 같아요.'));
-    const past = (b.days || []).slice(-10).reverse();
-    const tb = el('table', 'da-vs-table'), head = el('tr');
-    for (const h of ['날짜', '고른 방식', '산 종목', '평균']) head.append(el('th', '', h));
+    const late = b.day < today() || mins() > 9 * 60 + 30, list = el('ul', 'fx-list');   // 09:30이 지나면 못 산 종목
+    const acct = (code) => {
+      const fs = (x?.fills || []).filter((f) => f.day === b.day && f.code === code), mean = (side) => { const g = fs.filter((f) => f.side === side), n = g.reduce((a, f) => a + f.qty, 0); return n ? g.reduce((a, f) => a + f.qty * f.price, 0) / n : null; }, h = x?.held?.find((i) => i.code === code);
+      const avg = h?.avgPrice || mean('buy'); return { gain: x?.gains?.[code] || null, avg, real: !!(avg || b.pos?.[code]?.real), sold: mean('sell'), held: h?.qty || 0, now: v.quotes?.items?.[code] };
+    };
+    const more = (x?.held || []).filter((h) => !(b.codes || []).includes(h.code));   // 전날 못 판 것
+    for (const code of [...(b.codes || []), ...more.map((h) => h.code)]) list.append(stock(code, more.some((h) => h.code === code) ? { ...v, book: { ...b, names: { ...b.names, [code]: more.find((h) => h.code === code).name } } } : v, acct(code), late));
+    const body = $('fx-today'), focused = body.contains(document.activeElement) ? document.activeElement.closest('[data-code]')?.dataset.code : null;
+    body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적은 수수료와 세금을 뺀 값이에요. 한투 관심종목의 등락률은 ‘어제보다’와 같아요.')] : [waiting()]));
+    if (focused) body.querySelector(`[data-code="${focused}"]`)?.focus({ preventScroll: true });
+    slip(on ? x : null);
+    control(x);
+    const past = (b.days || []).slice(-10).reverse(), tb = el('table', 'da-vs-table'), head = el('tr');
+    for (const h of ['날짜', '고른 방식', '산 종목', '평균', '손익']) head.append(el('th', '', h));
     tb.append(head);
     for (const d of past) {
-      const rs = d.trades.filter((t) => Number.isFinite(t.r)).map((t) => t.r), avg = rs.length ? rs.reduce((a, r) => a + r, 0) / rs.length : null;
-      const tr = el('tr'); tr.append(el('td', '', d.day.slice(5).replace('-', '.')), el('td', 'fx-td-basis', d.sector || '—'), el('td', '', `${d.trades.length}개`), el('td', tone(avg), pct(avg))); tb.append(tr);
+      const rs = d.trades.filter((t) => !t.missed && Number.isFinite(t.r)).map((t) => t.r), avg = rs.length ? rs.reduce((a, r) => a + r, 0) / rs.length : null, w = UI.dayWon(days.find((i) => i.day === d.day)), tr = el('tr');
+      tr.append(el('td', '', d.day.slice(5).replace('-', '.')), el('td', 'fx-td-basis', d.sector || '—'), el('td', '', `${rs.length}개`), el('td', tone(avg), pct(avg)), el('td', tone(w), Number.isFinite(w) ? swon(w) : '—')); tb.append(tr);
     }
     $('fx-past').replaceChildren(past.length ? tb : el('p', 'muted small', '첫 거래일이 끝나면 여기에 쌓여요.'));
   }
 
-  let busy = false;
-  async function load() {
-    if (document.hidden || busy) return;   // 겹치면 늦게 온 옛 응답이 새 화면을 덮는다
-    busy = true;
-    const err = $('fx-error');
-    try {
-      const r = await fetch('/api/focus', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15e3) });
-      if (r.status === 404) { box.hidden = true; return; }   // 이 기능이 없는 서버(PC)
-      if (!r.ok) throw new Error(r.status);
-      render(await r.json()); err.hidden = true;
-    } catch {
-      box.hidden = false; err.hidden = false;
-      err.textContent = 'top5 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해요.';
-    } finally { busy = false; }
+  // 일시정지·다시 시작
+  let sending = false;
+  function control(x) {
+    const c = $('fc-ctl'), b = $('fc-btn');
+    c.hidden = !x || !!x.off; if (c.hidden || sending) return;
+    const stopped = !!(x.halted || x.paused);
+    $('fc-note').textContent = x.halted ? String(x.halted) : x.paused ? 'top5 일시정지 중이에요. 새로 사지 않고, 들고 있는 종목은 규칙대로 팔아요.' : x.error ? `최근 오류: ${x.error}` : 'top5 자동 매매가 켜져 있어요.';
+    b.textContent = stopped ? '다시 시작' : '일시정지'; b.dataset.action = stopped ? 'resume' : 'pause';
   }
-  window.addEventListener('ai:brief', () => { if (last) render(last); });
-  load();
-  let n = 0;
-  setInterval(() => { const t = new Date(Date.now() + 9 * 3600e3), m = t.getUTCHours() * 60 + t.getUTCMinutes(); if (++n % 3 === 0 || (box.offsetParent && m >= 540 && m <= 930)) load(); }, 10e3);   // 장중에 이 화면을 보고 있으면 10초, 아니면 30초마다
-  document.addEventListener('visibilitychange', load);
+  $('fc-btn').addEventListener('click', async () => {
+    const b = $('fc-btn'), err = $('fc-error'); if (sending) return;
+    sending = true; b.disabled = true; b.textContent = '처리 중…'; err.hidden = true;
+    try { await UI.call('/api/focus', { action: b.dataset.action }); } catch (e) { err.textContent = e.status ? e.message : '처리됐는지 확인하지 못했어요. 잠시 뒤 상태를 다시 봐 주세요.'; err.hidden = false; }
+    finally { sending = false; b.disabled = false; control(UI.focus?.exec); UI.pull(); }
+  });
+
+  window.addEventListener('ai:focus', (e) => { $('fx-error').hidden = true; $('no-phone').hidden = true; if (!document.hidden) render(e.detail); });
+  window.addEventListener('ai:focus-error', (e) => {
+    if (e.detail.status === 404) { $('no-phone').hidden = false; return; }   // PC 화면에는 이 기능이 없다
+    box.hidden = false; $('fx-error').hidden = false; $('fx-error').textContent = 'top5 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해요.';
+  });
+  window.addEventListener('ai:brief', () => { if (UI.focus) render(UI.focus); });
 })();

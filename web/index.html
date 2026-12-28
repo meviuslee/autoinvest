@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101419" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="모의투자 자동 운용: 주력 ETF · ETF 단타 · 단일종목 top5">
+  <meta name="description" content="모의투자 자동 운용: 주력 ETF · 단일종목 top5 · 직접 매매">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="투자마왕">
   <title>투자마왕</title>
@@ -18,22 +18,22 @@
   <link rel="stylesheet" href="/daytrade.css">
   <script src="/theme.js"></script>
   <script src="/devil.js" defer></script>
+  <script src="/ui.js" defer></script>
   <script src="/products.js" defer></script>
   <script src="/help.js" defer></script>
   <script src="/chart.js" defer></script>
   <script src="/lab.js" defer></script>
   <script src="/gate.js" defer></script>
-  <script src="/day-exec.js" defer></script>
   <script src="/report.js" defer></script>
   <script src="/alerts.js" defer></script>
-  <script src="/day-account.js" defer></script>
   <script src="/focus.js" defer></script>
+  <script src="/trade.js" defer></script>
+  <script src="/alloc.js" defer></script>
   <script src="/mix.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
   <script src="/goal.js" defer></script>
-  <script src="/daytrade.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -113,13 +113,14 @@
       </article>
 
       <article class="card" id="mix-card" hidden>
-        <div class="section-head"><h2 data-q="mix">계좌 구성</h2><span class="tag">목표 40 · 10 · 50</span></div>
+        <div class="section-head"><h2 data-q="mix">계좌 구성</h2><span class="tag" id="mix-tag"></span></div>
         <div id="mix-bar" class="mix-bar" aria-hidden="true"></div>
         <ul id="mix-list" class="mix-list"></ul>
+        <div class="two-btn"><button type="button" class="secondary" data-view="ratio">비율 바꾸기</button><button type="button" class="secondary" data-view="direct">직접 매매</button></div>
       </article>
 
       <article class="card">
-        <div class="section-head"><h2 data-q="core">주력 자동 운용</h2><span class="tag">계좌의 40% · ETF</span></div>
+        <div class="section-head"><h2 data-q="core">주력 자동 운용</h2><span class="tag" id="core-tag">ETF</span></div>
         <p id="status-reason" class="notice" hidden></p>
         <dl class="facts">
           <div><dt>마지막 점검</dt><dd id="last-check"></dd></div>
@@ -162,7 +163,7 @@
         <div class="section-head"><h2 data-q="bench">시장과 비교</h2><span id="bench-since" class="target"></span></div>
         <dl id="bench-facts" class="facts"></dl>
         <p id="bench-verdict" class="muted small"></p>
-        <p class="fine">내 계좌는 입출금을 뺀 계좌 전체(주력·단타·top5·현금)의 수익률이에요. 비교 대상은 같은 날 사서 그대로 들고 있었을 때의 가격 변화예요(분배금 제외).</p>
+        <p class="fine">내 계좌는 입출금을 뺀 계좌 전체(주력·top5·직접 매매·현금)의 수익률이에요. 비교 대상은 같은 날 사서 그대로 들고 있었을 때의 가격 변화예요(분배금 제외).</p>
       </article>
 
       <details class="card principles">
@@ -172,7 +173,7 @@
           <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
           <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
           <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 비중은 주 1회 점검하고, 손실 한도를 넘으면 멈춰요.</li>
-          <li><strong>새 아이디어는 증명될 때까지 모의로만.</strong> 단타·top5는 모의계좌 실험이고, 실전은 2027-01-22 점검에서 성적이 검증된 것만 옮긴다.</li>
+          <li><strong>새 아이디어는 증명될 때까지 모의로만.</strong> top5는 모의계좌 실험이고, 실전은 2027-01-22 점검에서 성적이 검증된 것만 옮긴다.</li>
         </ol>
       </details>
     </section>
@@ -228,10 +229,19 @@
 
     <section id="lab" class="panel" aria-label="비교" hidden></section>
 
-    <section id="daytrade" class="panel" aria-label="단타" hidden>
+    <section id="daytrade" class="panel" aria-label="매매" hidden>
+      <div class="dt-views" role="tablist" aria-label="매매 화면">
+        <button type="button" class="dt-view" role="tab" data-view="top5"><span>top5</span><small>자동 · 오전만</small></button>
+        <button type="button" class="dt-view" role="tab" data-view="direct"><span>직접 매매</span><small>내가 사고팔기</small></button>
+        <button type="button" class="dt-view" role="tab" data-view="ratio"><span>비율</span><small>정하고 비교하기</small></button>
+      </div>
+      <p id="no-phone" class="notice" hidden>매매는 폰 앱에서만 할 수 있어요.</p>
+
+      <div data-pane="top5">
       <article class="card" id="fx-card" hidden>
         <div class="section-head"><h2 data-q="top5">단일종목 top5</h2><span id="fx-face" class="da-face"></span></div>
-
+        <p id="fx-live" class="live-line"></p>
+        <p id="fx-hts" class="muted small" hidden></p>
         <div class="fx-stats" id="fx-sum"></div>
         <p id="fx-why" class="da-why" hidden></p>
         <p id="fx-error" class="notice warning" role="status" hidden></p>
@@ -240,38 +250,81 @@
         <div id="fc-ctl" class="sleeve-ctl" hidden>
           <p id="fc-note"></p>
           <button type="button" id="fc-btn" class="secondary"></button>
-          <p id="fc-error" class="form-error" role="alert" hidden>처리됐는지 확인하지 못했어요. 잠시 뒤 top5 상태를 다시 봐 주세요.</p>
+          <p id="fc-error" class="form-error" role="alert" hidden></p>
         </div>
         <details class="fx-more">
           <summary>매매 규칙</summary>
           <ul class="fx-rules">
             <li><b>08:50 전</b>모닝 브리프가 간밤 미국장과 뉴스로 후보 5개를 골라 이유와 함께 보여 줘요.</li>
             <li><b>09:10</b>그 후보로 5종목을 정해요. 모자라면 장 초반에 오르는 종목(시총 1조 이상, +1~10%)으로 채워요.</li>
-            <li><b>09:10~09:30</b>시가와 평균가 위에서 오르는 종목만 사요. 내리는 종목은 사지 않아요.</li>
-            <li><b>매도</b>+3% 익절 · −2% 손절 · 11:00에 남은 종목을 모두 팔아요.</li>
-            <li><b>가상 기록</b>못 산 종목은 '그냥 샀다면'과 '반등 때 샀다면'을 주문 없이 계산해 둬요.</li>
+            <li><b>09:10~09:30</b>시가와 평균가 위에서 오르는 종목만 사요. 한투 가격이 들어오는 순간마다 확인해요.</li>
+            <li><b>+3% 익절</b>사자마자 +3% 매도 주문을 한투에 걸어 둬요.</li>
+            <li><b>−2% 손절</b>실제로 산 가격에서 2% 내리면 걸어 둔 주문을 취소하고 바로 팔아요.</li>
+            <li><b>11:00</b>남은 종목을 모두 팔아요.</li>
           </ul>
         </details>
-        <div class="section-head sub-head"><h3>지난 10일</h3><span class="muted sub-note">평균 = 산 종목 수익률 평균 · 수수료 전</span></div>
+        <details class="fx-more">
+          <summary>신호와 실제 체결의 차이</summary>
+          <div id="fx-slip"></div>
+        </details>
+        <div class="section-head sub-head"><h3>지난 10일</h3><span class="muted sub-note">평균은 신호 기준 · 손익은 실제</span></div>
         <div id="fx-past"></div>
       </article>
-      <article class="card" id="da-card" hidden>
-        <div class="section-head"><h2 data-q="day">ETF 단타 모의계좌</h2><span id="da-face" class="da-face"></span></div>
-        <div class="fx-stats" id="da-sum"></div>
-        <p id="da-why" class="da-why" hidden></p>
-        <p id="da-error" class="notice warning" role="status" hidden></p>
-        <div id="da-chart" class="da-chart"></div>
-        <p class="fine" id="da-legend">막대는 하루 수익률, 선은 누적 수익률이에요.</p>
-        <div id="dx-ctl" class="sleeve-ctl" hidden>
-          <p id="dx-note"></p>
-          <button type="button" id="dx-btn" class="secondary"></button>
-          <p id="dx-error" class="form-error" role="alert" hidden>처리됐는지 확인하지 못했어요. 잠시 뒤 단타 상태를 다시 봐 주세요.</p>
+      </div>
+
+      <div data-pane="direct" hidden>
+      <article class="card" id="tr-card">
+        <div class="section-head"><h2 data-q="direct">직접 사고팔기</h2><span class="tag">모의투자</span></div>
+        <div id="tr-zero" class="da-why" hidden><p>직접 매매에 나눠 둔 돈이 없어요. 비율을 먼저 정해 주세요.</p><button type="button" class="secondary full" data-view="ratio">비율 정하러 가기</button></div>
+        <form id="tr-form" role="search"><label for="tr-find">종목 찾기</label><input id="tr-find" type="search" placeholder="이름이나 6자리 코드" autocomplete="off" enterkeyhint="search"></form>
+        <ul id="tr-found" class="tr-found"></ul>
+        <div id="tr-order" hidden>
+          <div class="tr-side" id="tr-side" role="group" aria-label="매수 매도"><button type="button" data-side="buy" aria-pressed="true">매수</button><button type="button" data-side="sell" aria-pressed="false">매도</button></div>
+          <div class="tr-head"><strong id="tr-name"></strong><span id="tr-code" class="muted small"></span></div>
+          <div class="tr-price"><strong id="tr-price"></strong><span id="tr-rate"></span></div>
+          <p id="tr-src" class="muted small"></p>
+          <p id="tr-error" class="form-error" role="alert" hidden></p>
+          <div id="tr-chart"></div>
+          <div class="tr-qty"><label for="tr-qty">수량</label><button type="button" id="tr-max" class="tr-chip">최대</button><button type="button" id="tr-minus" aria-label="한 주 줄이기">−</button><input id="tr-qty" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><button type="button" id="tr-plus" aria-label="한 주 늘리기">+</button></div>
+          <dl class="facts">
+            <div><dt>주문 가격</dt><dd id="tr-limit"></dd></div>
+            <div><dt id="tr-amt-label"></dt><dd id="tr-amt"></dd></div>
+            <div><dt>주문 뒤 직접 매매 현금</dt><dd id="tr-left"></dd></div>
+          </dl>
+          <button type="button" id="tr-go" class="primary full"></button>
+          <p id="tr-why" class="muted small"></p>
         </div>
-        <div class="section-head sub-head"><h3>가상 장부와 비교</h3><span class="muted sub-note">같은 전략 · 같은 날</span></div>
-        <div id="da-vs"></div>
-        <div class="section-head sub-head"><h3>거래 기록</h3><span class="muted sub-note">최근 50건 · 수익률은 수수료 전</span></div>
-        <div id="da-trades"></div>
       </article>
+      <article class="card" id="dv-card" hidden>
+        <div class="section-head"><h2>내 직접 매매</h2></div>
+        <div class="fx-stats" id="dv-sum"></div>
+        <div id="dv-open-wrap" hidden><div class="section-head sub-head"><h3>기다리는 주문</h3></div><div id="dv-open"></div></div>
+        <div class="section-head sub-head"><h3>들고 있는 종목</h3><span class="muted sub-note">수익률은 수수료·세금 전</span></div>
+        <div id="dv-held"></div>
+        <div class="section-head sub-head"><h3>거래 기록</h3><span class="muted sub-note">판 손익은 수수료·세금 뺀 값</span></div>
+        <div id="dv-fills"></div>
+        <p id="dv-alien" class="muted small" hidden></p>
+      </article>
+      </div>
+
+      <div data-pane="ratio" hidden>
+      <p id="al2-error" class="notice warning" role="status" hidden>비율을 불러오지 못했어요. 잠시 뒤 다시 시도해요.</p>
+      <article class="card" id="al2-card" hidden>
+        <div class="section-head"><h2 data-q="ratio">비율 정하기</h2><span class="tag" id="al2-tag"></span></div>
+        <div id="al2-pending" class="sleeve-ctl" hidden><p id="al2-pending-text"></p><button type="button" id="al2-undo" class="secondary">취소</button></div>
+        <div class="mix-bar al-bar" aria-hidden="true"><i id="al2-b-core" class="mix-core"></i><i id="al2-b-top5" class="mix-top5"></i><i id="al2-b-direct" class="mix-direct"></i></div>
+        <div class="rt-row"><label for="al2-core">주력 ETF <b id="al2-t-core"></b></label><input id="al2-core" class="r-core" type="range" min="0" max="100" step="5"></div>
+        <div class="rt-row"><label for="al2-top5">단일종목 top5 <b id="al2-t-top5"></b></label><input id="al2-top5" class="r-top5" type="range" min="0" max="100" step="5"></div>
+        <div class="rt-row rest"><span><i class="mix-dot mix-direct"></i>직접 매매·현금 (나머지)</span><b id="al2-t-direct"></b></div>
+        <table class="da-vs-table"><thead><tr><th>바꾸면</th><th>지금</th><th>바꾼 뒤</th><th>차이</th></tr></thead><tbody id="al2-rows"></tbody></table>
+        <p id="al2-note" class="muted small"></p>
+        <button type="button" id="al2-go" class="primary full"></button>
+      </article>
+      <article class="card" id="ar-card" hidden>
+        <div class="section-head"><h2 data-q="change">바꾼 결과</h2></div>
+        <div id="ar-body"></div>
+      </article>
+      </div>
     </section>
 
     <section id="holdings" class="panel" aria-label="보유" hidden>
@@ -358,7 +411,7 @@
           <div><dt>시작 자금</dt><dd id="initial-cash"></dd></div>
           <div><dt>추가 입금</dt><dd id="deposits"></dd></div>
           <div><dt>연결 계좌</dt><dd id="broker"></dd></div>
-          <div><dt>운용 대상</dt><dd>국내 상장 ETF · top5 개별주</dd></div>
+          <div><dt>운용 대상</dt><dd>국내 상장 ETF · 국내 주식</dd></div>
         </dl>
         <p class="muted small">모의투자 전용이며 실제 돈은 쓰이지 않아요.</p>
         <button id="pin-open" type="button" class="secondary full">PIN 변경</button>
@@ -396,7 +449,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>비교
       </button>
       <button type="button" data-tab="daytrade">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v4m0 8v6M3 7h4v8H3zM12 2v3m0 7v6M10 5h4v7h-4zM19 7v4m0 7v4M17 11h4v7h-4z"/></svg>단타
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v4m0 8v6M3 7h4v8H3zM12 2v3m0 7v6M10 5h4v7h-4zM19 7v4m0 7v4M17 11h4v7h-4z"/></svg>매매
       </button>
       <button type="button" data-tab="holdings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3M4 12h16M10 12v2h4v-2"/></svg>보유

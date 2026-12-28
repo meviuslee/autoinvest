@@ -1,0 +1,121 @@
+// 매매 탭(top5 · 직접 매매 · 비율)이 같이 쓰는 것: 서버 호출, 한 번 더 확인하는 창, 1분봉 그림, /api/focus 갱신
+(() => {
+  'use strict';
+  const PHONE = location.host === 'appassets.androidplatform.net', NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const svg = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+  const num = (v) => Math.round(v).toLocaleString('ko-KR');
+  const won = (v) => Number.isFinite(v) ? `${v < 0 ? '−' : ''}${num(Math.abs(v))}원` : '—';
+  const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
+  const swon = (v) => Number.isFinite(v) ? `${sign(Math.round(v))}${num(Math.abs(v))}원` : '—';
+  const pct = (v) => Number.isFinite(v) ? `${sign(v)}${(Math.abs(v) * 100).toFixed(2)}%` : '—';
+  // 몫의 하루 손익(원): 넣고 뺀 돈은 뺀다
+  const dayWon = (d) => (d?.start > 0 && Number.isFinite(d.end) ? d.end - (d.in || 0) - d.start : null);
+  const dayRet = (d) => (Number.isFinite(d?.ret) ? d.ret : d?.start > 0 && Number.isFinite(d.end) ? (d.end - (d.in || 0)) / d.start - 1 : null);
+  const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
+  const kst = () => new Date(Date.now() + 9 * 3600e3);
+  const today = () => kst().toISOString().slice(0, 10);
+  const mins = () => kst().getUTCHours() * 60 + kst().getUTCMinutes();
+  const step = (p) => (p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000);   // 한국 주식 가격 단위(server/desk.js와 같다)
+
+  async function call(path, body, ms = 15e3) {
+    const o = { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(ms) };
+    if (body !== undefined) {
+      const json = JSON.stringify(body);
+      o.method = 'POST'; Object.assign(o.headers, { 'Content-Type': 'application/json', 'X-AutoInvest': '1' });
+      if (PHONE) o.headers['x-autoinvest-body'] = encodeURIComponent(json); else o.body = json;
+    }
+    let r, j;
+    try { r = await fetch(path, o); j = await r.json(); } catch { throw Object.assign(new Error('응답을 받지 못했어요.'), { status: 0 }); }
+    if (!r.ok || j.error && !j.ok && body !== undefined) throw Object.assign(new Error(typeof j.error === 'string' ? j.error : '요청을 처리하지 못했어요.'), { status: r.status });
+    return j;
+  }
+  let toastT;
+  function toast(text) { const t = document.getElementById('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4000); }
+
+  // 한 번 더 확인하는 창. 확인을 누르면 run()을 기다리고, 실패하면 이유를 창 안에 보여 준다
+  let dlg = null;
+  function ask({ title, rows = [], note = '', action, kind = '', run }) {
+    if (dlg?.open) return;
+    dlg?.remove();
+    const d = dlg = el('dialog', 'ask'), dl = el('dl', 'facts'), err = el('p', 'form-error'), ok = el('button', `primary full ask-ok ${kind}`, action), no = el('button', 'ghost full', '취소'), acts = el('div', 'dialog-actions');
+    ok.type = no.type = 'button'; err.hidden = true; err.setAttribute('role', 'alert');
+    for (const [k, v, c] of rows) { const r = el('div'); r.append(el('dt', '', k), el('dd', c || '', v)); dl.append(r); }
+    acts.append(ok, no); d.append(el('h2', '', title), dl); if (note) d.append(el('p', 'muted small', note)); d.append(err, acts);
+    let busy = false;
+    no.onclick = () => { if (!busy) d.close(); };
+    d.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
+    ok.onclick = async () => {
+      if (busy) return;
+      busy = true; ok.disabled = no.disabled = true; ok.textContent = '보내는 중…'; err.hidden = true;
+      try { await run(); d.close(); }
+      catch (e) {
+        err.textContent = e.status === 0 || e.status === 202 ? `${e.message} 접수됐을 수도 있으니 다시 누르기 전에 주문 목록을 확인해 주세요.` : e.message;
+        err.hidden = false; ok.hidden = true; no.textContent = '닫기';   // 같은 주문이 두 번 나가지 않게, 다시 하려면 창을 새로 연다
+      } finally { busy = false; no.disabled = false; pull(); }
+    };
+    document.body.append(d); d.showModal(); no.focus();
+  }
+
+  // 1분봉. bars: [[t,o,h,l,c]…], lines: [{ y, text, cls }], marks: [{ t, y, side }]
+  function candles(bars, { lines = [], marks = [], h = 108, label = '' } = {}) {
+    const W = 340, R = 46, B = 15, T = 5, n = Math.max(bars.length, 24), w = (W - R) / n;
+    const ys = [...bars.flatMap((b) => [b[2], b[3]]), ...lines.map((l) => l.y), ...marks.map((m) => m.y)].filter(Number.isFinite);
+    const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo || hi * 0.002) * 0.06, a = lo - pad, z = hi + pad;
+    const Y = (v) => T + (z - v) / (z - a) * (h - B - T), X = (i) => (i + 0.5) * w, s = svg('svg', { viewBox: `0 0 ${W} ${h}`, class: 'mini', role: 'img', 'aria-label': label });
+    const at = new Map(bars.map((b, i) => [b[0], i]));
+    for (const l of lines) s.append(svg('line', { x1: 0, x2: W - R, y1: Y(l.y), y2: Y(l.y), class: `mini-line ${l.cls || ''}` }));
+    const paths = { up: ['', ''], down: ['', ''] };   // [심지, 몸통]
+    bars.forEach((b, i) => {
+      const p = paths[b[4] >= b[1] ? 'up' : 'down'], x = X(i), bw = Math.min(5, Math.max(1.2, w * 0.7)), y0 = Y(Math.max(b[1], b[4])), y1 = Math.max(Y(Math.min(b[1], b[4])), y0 + 0.9);
+      p[0] += `M${x.toFixed(1)} ${Y(b[2]).toFixed(1)}V${Y(b[3]).toFixed(1)}`;
+      p[1] += `M${(x - bw / 2).toFixed(1)} ${y0.toFixed(1)}h${bw.toFixed(1)}V${y1.toFixed(1)}h-${bw.toFixed(1)}Z`;
+    });
+    for (const k of ['up', 'down']) if (paths[k][0]) s.append(svg('path', { d: paths[k][0], class: `mini-wick ${k}` }), svg('path', { d: paths[k][1], class: `mini-body ${k}` }));
+    // 오른쪽 가격표: 겹치면 아래로 민다(지금 가격이 먼저)
+    const last = bars.at(-1), tags = [...(last ? [{ y: last[4], text: num(last[4]), cls: 'now' }] : []), ...lines], used = [];
+    for (const g of tags) { const y = Y(g.y) + 3.5; if (used.some((u) => Math.abs(u - y) < 10)) continue; used.push(y); s.append(svg('text', { x: W - R + 4, y, class: `mini-tag ${g.cls || ''}` }, g.text)); }
+    for (const m of marks) {
+      const i = at.get(m.t); if (i === undefined || !Number.isFinite(m.y)) continue;
+      const x = X(i), y = Y(m.y), d = m.side === 'buy' ? `M${x} ${y + 2}l5 8h-10Z` : `M${x} ${y - 2}l5 -8h-10Z`;
+      s.append(svg('path', { d, class: `mini-mark ${m.side}` }));
+    }
+    let shown = -99;
+    bars.forEach((b, i) => { if (/(00|30)$/.test(b[0]) && X(i) - shown > 40 && X(i) < W - R - 12) { shown = X(i); s.append(svg('text', { x: Math.max(0, X(i) - 12), y: h - 3, class: 'mini-time' }, `${b[0].slice(0, 2)}:${b[0].slice(2)}`)); } });
+    return s;
+  }
+
+  // 시세가 어디서 온 것인지 한 줄로
+  const clock = (iso) => (iso ? String(iso).slice(11, 19) : '');
+  const source = (q) => (q ? `${q.src === 'live' ? '한투 실시간' : '한투 조회'} · ${clock(q.at)}` : '한투 가격을 기다리는 중');
+
+  // /api/focus는 여기서만 읽어 여러 카드가 같이 쓴다. 매매 탭을 보는 장중에는 2초, 아니면 30초마다
+  let busy = false, nextAt = 0, down = false;   // down: 누르는 중에 화면을 새로 그리면 버튼이 안 눌린다
+  document.addEventListener('pointerdown', () => { down = true; }, true);
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { setTimeout(() => { down = false; }, 60); }, true);
+  async function pull() {
+    if (busy) return;
+    busy = true;
+    try { UI.focus = await call('/api/focus?bars=1'); if (!down) window.dispatchEvent(new CustomEvent('ai:focus', { detail: UI.focus })); }
+    catch (e) { window.dispatchEvent(new CustomEvent('ai:focus-error', { detail: e })); }
+    finally { busy = false; const m = mins(), fast = document.getElementById('daytrade')?.offsetParent && m >= 540 && m <= 930 && kst().getUTCDay() % 6; nextAt = Date.now() + (fast ? 2e3 : 30e3); }
+  }
+  setInterval(() => { if (!document.hidden && Date.now() >= nextAt) pull(); }, 500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+  document.addEventListener('autoinvest:tab', () => { nextAt = Math.min(nextAt, Date.now() + 300); });
+
+  // 매매 탭 안의 세 화면
+  const VIEWS = ['top5', 'direct', 'ratio'];
+  function view(v, open = false) {
+    if (!VIEWS.includes(v)) v = 'top5';
+    try { localStorage.setItem('dt-view', v); } catch { /* 저장이 막힌 환경 */ }
+    UI.now = v;
+    for (const b of document.querySelectorAll('.dt-view')) b.setAttribute('aria-selected', String(b.dataset.view === v));
+    for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== v;
+    if (open) { document.querySelector('#nav [data-tab="daytrade"]')?.click(); window.scrollTo(0, 0); }
+    window.dispatchEvent(new Event('ai:view'));
+  }
+  window.UI = { el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, pull, view, focus: null, now: 'top5' };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(b.dataset.view, !b.classList.contains('dt-view')); });
+  document.addEventListener('DOMContentLoaded', () => { let v; try { v = localStorage.getItem('dt-view'); } catch { /* 저장이 막힌 환경 */ } view(v); pull(); });
+})();

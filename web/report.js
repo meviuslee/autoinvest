@@ -7,6 +7,8 @@
   const pct = (v) => Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) * 100).toFixed(2)}%` : '—';
   const won = (v) => Number.isFinite(v) ? `${Math.round(v).toLocaleString('ko-KR')}원` : '—';
   const NAMES = { 122630: 'KODEX 레버리지', 114800: 'KODEX 인버스', 233740: '코스닥 레버리지', 251340: '코스닥 인버스' };
+  const swon = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${won(Math.abs(v))}`;
+  const both = (w, r) => (Number.isFinite(w) ? `${swon(w)} (${pct(r)})` : pct(r));   // 예전 리포트에는 금액이 없다
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
   let reports = [], idx = 0;
@@ -44,6 +46,7 @@
     const stats = el('div', 'fx-stats rp-stats');
     stats.append(stat('내 계좌 하루', pct(a.today), tone(a.today)), stat('KODEX 200', pct(a.k200), tone(a.k200)), stat('미국 S&P500', pct(a.sp), tone(a.sp)));
     const facts = el('dl', 'facts');
+    if (Number.isFinite(a.todayWon)) facts.append(fact('하루 손익', swon(a.todayWon), tone(a.todayWon)));
     facts.append(fact('누적 수익률', pct(a.total), tone(a.total)), fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
     body.push(stats, facts);
 
@@ -68,16 +71,20 @@
     const fill = (f, nm) => row(`${f.at} ${nm} ${f.side === 'buy' ? '매수' : '매도'}`, `${f.qty}주 · ${won(f.price)}`);
 
     section('주력 ETF', `체결 ${r.trades.length}건`, '', r.trades.map((t) => fill(t, t.name)), '비중 조정이 없었어요. 주 1회 점검해서 목표와 2%p 넘게 벌어졌을 때만 맞춰요.');
-    if (r.side) section('ETF 단타', [pct(r.side.ret), `체결 ${r.side.fills.length}건`], tone(r.side.ret), r.side.fills.map((f) => fill(f, NAMES[f.code] || f.code)), '이날은 거래가 없었어요.');
+    if (r.side) section('ETF 단타 (2026-12-28에 끝냄)', [pct(r.side.ret), `체결 ${r.side.fills.length}건`], tone(r.side.ret), r.side.fills.map((f) => fill(f, NAMES[f.code] || f.code)), '이날은 거래가 없었어요.');
     if (r.top5) {
       const t = r.top5;
-      section('단일종목 top5', [pct(t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
+      section('단일종목 top5', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
         const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
         const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
-        return row(`${p.name} · ${p.state}${when}`, p.r == null ? '—' : pct(p.r), tone(p.r), alt, p.code, p.name);
+        return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt, p.code, p.name);
       }), t.note || '오늘 고른 종목이 없어요.', t.basis ? `고른 방식: ${t.basis}` : '');
     }
-    if (r.books?.length) section('가상 단타 장부 상위 5', '주문 없음', '', r.books.slice(0, 5).map((b, i) => row(`${i + 1}. ${b.name} · ${b.trades}회`, pct(b.ret), tone(b.ret))), '');
+    if (r.direct) {
+      const d = r.direct;
+      section('직접 매매', d.pnl == null ? `체결 ${d.fills.length}건` : [`${d.pnl > 0 ? '+' : d.pnl < 0 ? '−' : ''}${won(Math.abs(d.pnl))}`, `체결 ${d.fills.length}건`], tone(d.pnl),
+        [...d.fills.map((f) => fill(f, f.name)), ...d.held.map((h) => row(`${h.name} ${h.qty}주 보유`, pct(h.r), tone(h.r), '', h.code, h.name))], '');
+    }
     if (r.brief) {
       const sc = r.brief.score;
       section('모닝 브리프 채점', sc ? (sc.calls ? `업종 예측 ${sc.hits}/${sc.calls} 적중` : '업종 예측 없음') : '채점 대기', '', [], '', r.brief.title || '');

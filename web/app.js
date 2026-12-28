@@ -525,7 +525,7 @@
         tone(node('span', '', `${signedMoney(item.pnl)} (${percent(item.pnlRate, true)})`), item.pnlRate));
       const nm = itemName(item), role = window.Sleeves?.[item.code];
       nm.querySelector('.code').textContent = `${item.code} · ${number.format(item.qty)}주`;
-      if (role) nm.querySelector('strong').append(node('span', `role role-${role}`, role === 'top5' ? 'top5' : '단타'));
+      if (role) nm.querySelector('strong').append(node('span', `role role-${role}`, role === 'top5' ? 'top5' : '직접'));
       article.append(pair(nm, value));
       const details = node('dl', 'hold-grid');
       details.append(
@@ -542,7 +542,7 @@
         bar.setAttribute('aria-hidden', 'true');
         const gap = finite(item.targetWeight) ? (item.weight - item.targetWeight) * 100 : NaN;
         article.append(bar, pair(node('span', 'wt-note', !finite(gap) ? '' : Math.abs(gap) < 0.05 ? '목표 비중과 같아요' : `목표보다 ${Math.abs(gap).toFixed(1)}%p ${gap > 0 ? '높아요' : '낮아요'}`), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
-      } else article.append(pair(node('span', 'wt-note', role ? '장중에 사고파는 종목이라 목표 비중이 없어요' : '비중을 아직 계산하지 못했어요'), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
+      } else article.append(pair(node('span', 'wt-note', role === 'direct' ? '내가 직접 산 종목이에요. 자동 매매가 팔지 않아요' : role ? '오전에만 사고파는 종목이라 목표 비중이 없어요' : '비중을 아직 계산하지 못했어요'), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
       return article;
     });
     $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));
