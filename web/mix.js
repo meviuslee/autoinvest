@@ -27,7 +27,7 @@
       li.append(left, right); return li;
     }));
     $('core-tag').textContent = `계좌의 ${Math.round(rows[0][4] * 100)}% · ETF`;
-    window.Sleeves = Object.fromEntries([...(own?.held || []).map((h) => [h.code, 'direct']), ...top.held.map((h) => [h.code, 'top5'])]);   // 보유 탭에서 어느 몫인지 표시
+    window.Sleeves = Object.fromEntries([...(own?.held || []).map((h) => [h.code, 'direct']), ...top.held.map((h) => [h.code, 'top5'])]);   // 종목 설명 시트(products.js)가 어느 몫인지 본다
   }
   const go = (k) => { if (k === 'holdings') document.querySelector('#nav [data-tab="holdings"]')?.click(); else UI.view(k, true); };   // 누르면 그 몫의 화면으로
   $('mix-list').addEventListener('click', (e) => { const li = e.target.closest('[data-go]'); if (li) go(li.dataset.go); });

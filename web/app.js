@@ -91,7 +91,7 @@
   const twoPane = () => wide.matches && dual;
   const visible = name => tab === name || (twoPane() && left === name);
   let period = 'all';
-  let historyType = 'trades';
+  let historyType = 'all';
   let historyLimit = 30;
   let settingsDirty = false;
   let dialogAction = null;
@@ -247,6 +247,7 @@
     cancelReads();
     closeDialog();
     state = null;
+    dayFills = []; fillsSeen = null;
     lastSuccess = 0;
     uncertain = false;
     connectionError = '';
@@ -281,7 +282,7 @@
     if (entering) {
       tab = TABS.find((t) => { try { return t === sessionStorage.getItem('tab'); } catch { return false; } }) || 'home';   // 새 버전으로 화면을 다시 열어도 보던 탭 그대로(앱을 껐다 켜면 홈)
       period = 'all';
-      historyType = 'trades';
+      historyType = 'all';
       setScreen('app');
       layout();
     }
@@ -366,8 +367,7 @@
         : dr > 0.003 ? ['happy', s.marketOpen ? '올랐다! 마왕 기분 최고 😈' : '오늘 올라서 마감! 마왕은 만족하고 쉬는 중']
         : dr < -0.003 ? ['cry', s.marketOpen ? '흑흑… 내리는 중. 원칙대로 버티는 중이야' : '오늘은 내려서 마감… 마왕이 울다 잠들었어']
         : [s.marketOpen ? 'calm' : 'sleep', s.marketOpen ? '잔잔한 하루. 마왕이 지켜보는 중' : '장 마감. 마왕은 쉬는 중 zZ'];
-      if ($('mascot-face').dataset.mood !== mood) { $('mascot-face').innerHTML = Devil.svg(mood); $('mascot-face').dataset.mood = mood; }
-      message('mascot-say', say);
+      window.dispatchEvent(new CustomEvent('ai:mood', { detail: { mood, say } }));   // game.js가 무대에 그린다
     }
     text('cash', money(s.cash));
     text('target', s.goal && s.goal.period !== 'week' ? `목표 ${goalText(s.goal)} (주 ${compactPercent(s.weekTarget)})` : `목표 ${compactPercent(s.weekTarget)}`);
@@ -500,23 +500,24 @@
     el.classList.add('tappable'); el.setAttribute('role', 'button'); el.tabIndex = 0;
   }
   function renderHoldings() {
-    const holdings = list(state.holdings);
+    const holdings = UI.held(state);
     const orders = list(state.pendingOrders);
     text('holding-count', `${holdings.length}종목`);
     text('order-count', `${orders.length}건`);
+    show('order-card', orders.length > 0);
     const holdingNodes = holdings.map(item => {
       const article = node('article', 'list-item');
       const value = node('div', 'item-value');
       value.append(node('strong', '', money(item.value)),
         tone(node('span', '', `${signedMoney(item.pnl)} (${percent(item.pnlRate, true)})`), item.pnlRate));
-      const nm = itemName(item), role = window.Sleeves?.[item.code];
+      const nm = itemName(item), role = item.role;
       nm.querySelector('.code').textContent = `${item.code} · ${number.format(item.qty)}주`;
-      if (role) nm.querySelector('strong').append(node('span', `role role-${role}`, role === 'top5' ? 'top5' : '직접'));
+      if (role) nm.querySelector('strong').append(node('span', `role role-${role}`, role === 'top5' ? '단타' : '직접'));
       article.append(pair(nm, value));
       const details = node('dl', 'hold-grid');
       details.append(
         fact('평균 매입가', money(item.avgPrice)), fact('현재가', money(item.price)),
-        fact('지금 비중', percent(item.weight, false, 1)), fact('목표 비중', role ? '없음' : percent(item.targetWeight, false, 1))
+        fact('지금 비중', percent(item.weight, false, 1)), fact('목표 비중', role ? '없음' : !(item.targetWeight > 0) ? '정리 예정' : percent(item.targetWeight, false, 1))
       );
       article.append(details);
       tappable(article, item);
@@ -543,32 +544,81 @@
     });
     $('order-list').replaceChildren(...(orderNodes.length ? orderNodes : [empty('대기 중인 주문이 없어요.')]));
   }
+  // 기록 = 장타(서버 state.trades) + 단타·직접 매매(/api/fills). 같은 주문은 한 번만
+  let dayFills = [], fillsSeen = null, fillsBusy = false;
+  async function loadFills() {
+    if (fillsBusy || screen !== 'app' || document.hidden) return;
+    fillsBusy = true;
+    const current = session, key = fillsKey();   // 받는 사이 새 체결이 생기면 다음 갱신 때 또 받는다
+    try {
+      const data = await api('fills');
+      if (current !== session) return;
+      dayFills = list(data.fills); fillsSeen = key;
+      window.dispatchEvent(new CustomEvent('ai:fills', { detail: dayFills }));   // game.js가 전적을 센다
+      if (state && visible('history')) renderHistory();
+    } catch { /* 다음 차례에 */ } finally { fillsBusy = false; }
+  }
+  // 새 체결이 생겼는지. 나눠 체결되면 앞에 있던 줄의 수량과 손익도 바뀌므로 최근 것을 모두 본다
+  const fillsKey = () => { const x = UI.focus?.exec; return [...list(x?.fills), ...list(x?.direct?.fills)].map(f => `${f.day}-${f.id}-${f.qty}-${f.pnl}`).join(); };
+  const FILL_KIND = { tp: '+3% 익절', buy: '상승 신호에 매수', manual: '내가 낸 주문' }, FILL_WHY = { 손절: '−2% 손절', 시간: '11:00 정리', 멈춤: '멈춰서 매도', '남은 주식 정리': '남은 주식 정리', '전량 매도': '전량 매도', 긴급정지: '긴급정지로 매도' };
+  function historyRows() {
+    const seen = new Set();
+    const short = dayFills.filter(f => f.qty > 0).map(f => { seen.add(`${f.day}-${f.id}`); return { ...f, sleeve: f.sleeve || 'top5', reason: FILL_KIND[f.kind] || FILL_WHY[f.why] || f.why || '' }; });
+    const long = list(state.trades).filter(t => !seen.has(t.id)).map(t => ({ ...t, sleeve: 'long', reason: String(t.reason || '').replace('주간 리밸런싱', '주간 비중 조정') }));
+    return [...short, ...long].filter(r => historyType === 'all' || r.sleeve === historyType).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  }
+  const sum = (rows, value) => rows.reduce((total, row) => total + value(row), 0);
+  const ROLE = { long: ['장타', 'long'], top5: ['단타', 'top5'], direct: ['직접', 'direct'] };
+  function tradeRow(item) {
+    const article = node('article', 'list-item'), value = node('div', 'item-value'), nm = itemName(item);
+    nm.querySelector('.code').textContent = `${stamp(item.at, clock)}${item.reason ? ` · ${item.reason}` : ''}`;
+    const size = `${number.format(item.qty)}주 × ${money(item.price)}`;
+    if (item.side === 'sell' && finite(item.pnl)) {
+      const paid = item.cost || item.qty * item.price - item.pnl;   // cost: 수수료를 넣은 산 값(예전 기록에는 없다)
+      value.append(tone(node('strong', '', `${signedMoney(item.pnl)} (${percent(paid > 0 ? item.pnl / paid : NaN, true)})`), item.pnl), node('span', '', size));
+    } else value.append(node('strong', '', money(item.qty * item.price)), node('span', '', size));
+    const title = nm.querySelector('strong');
+    title.prepend(sideBadge(item.side));
+    if (historyType === 'all') title.append(node('span', `role role-${ROLE[item.sleeve][1]}`, ROLE[item.sleeve][0]));
+    article.append(pair(nm, value));
+    tappable(article, item);
+    return article;
+  }
   function renderHistory() {
     for (const button of $('history-switch').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.history === historyType));
     }
-    const trades = historyType === 'trades';
-    const entries = list(state[historyType]);
-    const nodes = entries.slice(0, historyLimit).map(item => {
-      const article = node('article', 'list-item');
-      if (trades) {
-        const value = node('div', 'item-value');
-        const nm = itemName(item), why = item.reason ? ` · ${String(item.reason).replace('주간 리밸런싱', '주간 비중 조정')}` : '';
-        nm.querySelector('.code').textContent = `${stamp(item.at)}${why}`;
-        value.replaceChildren(node('strong', '', `${number.format(item.qty)}주 × ${money(item.price)}`), node('span', '', finite(item.fee) ? `수수료 ${money(item.fee)}` : ''));
-        nm.querySelector('strong').prepend(sideBadge(item.side));
-        article.append(pair(nm, value));
-        tappable(article, item);
-      } else {
+    const nodes = [];
+    let entries, shown = 0;
+    if (historyType === 'events') {
+      entries = list(state.events);
+      for (const item of entries.slice(0, historyLimit)) {
+        const article = node('article', 'list-item');
         const level = ['info', 'warn', 'error'].includes(item.level) ? item.level : 'info';
         const label = { info: '안내', warn: '주의', error: '오류' }[level];
         article.append(pair(node('span', `event-badge ${level}`, label), node('time', '', stamp(item.at)), 'item-meta'));
         article.append(node('p', 'event-message', item.message));
+        nodes.push(article);
       }
-      return article;
-    });
-    $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(trades ? '아직 체결된 거래가 없어요.' : '아직 알림이나 오류 기록이 없어요.')]));
+    } else {
+      entries = historyRows();
+      const key = item => String(item.at).slice(0, 10), days = new Map();
+      for (const item of entries) { if (!days.has(key(item))) days.set(key(item), []); days.get(key(item)).push(item); }
+      for (const [date, rows] of days) {   // 날짜마다 그날 산·판 횟수와 실제 손익
+        if (shown >= historyLimit) break;
+        const sold = rows.filter(r => r.side === 'sell' && finite(r.pnl)), won = sum(sold, r => r.pnl);
+        const head = node('div', 'hs-day'), left = node('strong', '', day(date));
+        left.append(node('small', '', `매수 ${rows.filter(r => r.side === 'buy').length} · 매도 ${rows.filter(r => r.side === 'sell').length}`));
+        head.append(left);
+        if (sold.length) head.append(tone(node('b', '', signedMoney(won)), won));
+        nodes.push(head, ...rows.slice(0, historyLimit - shown).map(tradeRow));
+        shown += rows.length;
+      }
+    }
+    const none = { events: '아직 알림이나 오류 기록이 없어요.', top5: '아직 단타로 사고판 기록이 없어요. 평일 오전에 쌓여요.', direct: '아직 직접 사고판 기록이 없어요.' };
+    $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(none[historyType] || '아직 체결된 거래가 없어요.')]));
     show('more-history', entries.length > historyLimit);
+    text('history-note', historyType === 'events' ? '' : '매도 옆 금액은 수수료와 세금을 뺀 손익이에요. 장타는 손익을 따로 재지 않고 보유 탭에서 보여 줘요.');
   }
   function renderGoalPlan() {
     const box = $('goal-plan'), rate = $('goal-input').valueAsNumber / 100;
@@ -717,6 +767,7 @@
       else button.removeAttribute('aria-current');
       button.classList.toggle('on-left', two && button.dataset.tab === left);
     }
+    $('nav-menu').classList.toggle('on', ['chart', 'lab', 'history', 'settings'].includes(tab));   // 전체 메뉴 안의 화면을 보는 중
     show('swap-panes', two);
     text('pane-mode-label', dual ? '한 화면' : '두 화면');
     render();
@@ -854,6 +905,11 @@
       selectTab(button.dataset.tab);
       savePanes();
     }
+  });
+  window.addEventListener('ai:focus', () => {
+    if (screen !== 'app' || !state) return;
+    if (visible('holdings')) renderHoldings();
+    if (fillsSeen !== fillsKey()) loadFills();
   });
   $('periods').addEventListener('click', event => {
     const button = event.target.closest('button[data-period]');

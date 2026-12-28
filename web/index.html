@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/chart.css">
   <link rel="stylesheet" href="/lab.css">
   <link rel="stylesheet" href="/daytrade.css">
+  <link rel="stylesheet" href="/game.css">
   <script src="/theme.js"></script>
   <script src="/devil.js" defer></script>
   <script src="/ui.js" defer></script>
@@ -35,6 +36,7 @@
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
   <script src="/goal.js" defer></script>
+  <script src="/game.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -106,11 +108,26 @@
           <strong id="total-profit"></strong>
           <strong id="total-return"></strong>
         </div>
-        <div class="mascot" aria-live="polite"><span id="mascot-face"></span><p id="mascot-say"></p></div>
+        <div class="gm-stage">
+          <button type="button" id="mascot-face" class="gm-hero" aria-label="마왕 쓰다듬기"></button>
+          <p id="mascot-say" aria-live="polite"></p>
+          <div id="gm-coins" class="gm-coins" aria-hidden="true"></div>
+        </div>
+        <button type="button" id="gm-plate" class="gm-plate" aria-label="마왕 상태창 열기">
+          <span class="gm-name"><b id="gm-lv"></b><strong id="gm-title"></strong><em>상태창</em></span>
+          <span class="gm-bar hp"><i>체력</i><u><s id="gm-hp"></s></u><b id="gm-hp-t"></b></span>
+          <span class="gm-bar xp"><i>경험</i><u><s id="gm-xp"></s></u><b id="gm-xp-t"></b></span>
+        </button>
         <div class="split hero-split">
           <div><span>투자금액</span><strong id="invested"></strong></div>
           <div><span>주문 가능 현금</span><strong id="cash"></strong></div>
         </div>
+      </article>
+
+      <article class="card" id="quest-card">
+        <div class="section-head"><h2 data-q="quest">오늘의 작전</h2><span class="tag" id="quest-tag"></span></div>
+        <ol id="quest-list" class="gm-quests"></ol>
+        <p id="quest-boss" class="gm-boss" hidden></p>
       </article>
 
       <article class="card" id="mix-card" hidden>
@@ -329,12 +346,13 @@
 
     <section id="holdings" class="panel" aria-label="보유" hidden>
       <h1 class="page-title">보유</h1>
+      <div class="gm-links"><button type="button" data-goto="chart">차트 보기</button><button type="button" data-goto="history">거래 기록</button></div>
       <article class="card">
         <div class="section-head"><h2 data-q="holdings">보유 종목</h2><span id="holding-count" class="count"></span></div>
         <div id="holding-list"></div>
       </article>
-      <article class="card">
-        <div class="section-head"><h2>대기 주문</h2><span id="order-count" class="count"></span></div>
+      <article class="card" id="order-card" hidden>
+        <div class="section-head"><h2>다음 점검 때 낼 주문</h2><span id="order-count" class="count"></span></div>
         <div id="order-list"></div>
       </article>
     </section>
@@ -342,12 +360,17 @@
     <section id="history" class="panel" aria-label="기록" hidden>
       <h1 class="page-title">기록</h1>
       <div class="history-switch segments" id="history-switch">
-        <button type="button" data-history="trades" aria-pressed="true">거래 내역</button>
-        <button type="button" data-history="events" aria-pressed="false">알림·오류</button>
+        <button type="button" data-history="all" aria-pressed="true">전체</button>
+        <button type="button" data-history="top5" aria-pressed="false">단타</button>
+        <button type="button" data-history="long" aria-pressed="false">장타</button>
+        <button type="button" data-history="direct" aria-pressed="false">직접</button>
+        <button type="button" data-history="events" aria-pressed="false">알림</button>
       </div>
+      <article class="card" id="score-card" hidden></article>
       <article class="card">
         <div id="history-list"></div>
         <button id="more-history" type="button" class="secondary full" hidden>더 보기</button>
+        <p id="history-note" class="fine"></p>
       </article>
     </section>
 
@@ -437,28 +460,31 @@
   <nav id="nav" class="bottom-nav" aria-label="주 메뉴" hidden>
     <div class="nav-inner">
       <button type="button" data-tab="home" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>홈
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5 10.2V20h5v-6h4v6h5v-9.8L12 4z"/><path d="M3 11.5 12 4l9 7.5M5 10v10h5v-6h4v6h5V10"/></svg>홈
       </button>
       <button type="button" data-tab="report">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>리포트
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5 3h10l4 4v14H5z"/><path d="M5 3h10l4 4v14H5zM15 3v4h4M8.5 17v-3M12 17v-6M15.5 17v-4"/></svg>리포트
       </button>
-      <button type="button" data-tab="chart">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg>차트
-      </button>
-      <button type="button" data-tab="lab">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>비교
-      </button>
-      <button type="button" data-tab="daytrade">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v4m0 8v6M3 7h4v8H3zM12 2v3m0 7v6M10 5h4v7h-4zM19 7v4m0 7v4M17 11h4v7h-4z"/></svg>매매
+      <button type="button" data-tab="daytrade" class="nav-core">
+        <span id="nav-devil" class="nav-devil" aria-hidden="true"></span>매매
       </button>
       <button type="button" data-tab="holdings">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3M4 12h16M10 12v2h4v-2"/></svg>보유
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 8h18v12H3z"/><path d="M3 8h18v12H3zM8 8V5.5A1.5 1.5 0 0 1 9.500 4h5A1.500 1.500 0 0 1 16 5.500V8M3 13h7m4 0h7M10 11.500h4v3h-4z"/></svg>보유
       </button>
-      <button type="button" data-tab="history">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l4 2"/></svg>기록
+      <button type="button" data-tab="chart" class="nav-more">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 20V14l5-5 4 3 7-7v15z"/><path d="M3 20.500h18M4 14l5-5 4 3 7-7M15.500 5H20v4.500"/></svg>차트
       </button>
-      <button type="button" data-tab="settings">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>설정
+      <button type="button" data-tab="lab" class="nav-more">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 14 6 7l3 7a3 3 0 0 1-6 0zM15 14l3-7 3 7a3 3 0 0 1-6 0z"/><path d="M12 3v18M8 21h8M5 7h14M3 14l3-7 3 7a3 3 0 0 1-6 0zM15 14l3-7 3 7a3 3 0 0 1-6 0z"/></svg>비교
+      </button>
+      <button type="button" data-tab="history" class="nav-more">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9.500 8h5M9.500 12h5"/></svg>기록
+      </button>
+      <button type="button" data-tab="settings" class="nav-more">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="12" r="7"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.200"/></svg>설정
+      </button>
+      <button type="button" id="nav-menu" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>전체
       </button>
       <button type="button" id="swap-panes" class="wide-only" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>좌우 바꿈

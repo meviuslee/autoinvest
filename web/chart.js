@@ -4,15 +4,14 @@
   const root = document.getElementById('chart');
   if (!root) return;
 
-  const instruments = [
-    ['069500', '한국', 'KODEX 200'],
-    ['360750', '미국', 'TIGER 미국S&P500']
-  ];
+  let instruments = [];   // [코드, 이름, 몫]: 지금 들고 있는 종목만(syncHeld)
+  const LONG = '360750';   // 장타 종목. 장타를 하나도 안 들고 있을 때의 수익률 비교 기준
   const periods = [
     ['1d', '오늘'], ['5d', '5일'], ['1m', '1개월'],
     ['3m', '3개월'], ['1y', '1년'], ['all', '전체']
   ];
-  const seriesNames = ['내 계좌', 'KODEX 200', '미국 S&P500'];
+  let bench = [[LONG, 'TIGER 미국S&P500']];   // 수익률 비교에 쓰는 장타 종목
+  let seriesNames = ['내 계좌', 'TIGER 미국S&P500'];
   const svgNS = 'http://www.w3.org/2000/svg';
   const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
   const seoulDate = new Intl.DateTimeFormat('sv-SE', {
@@ -39,7 +38,7 @@
   let state = null;
   let active = false;
   let suspended = false;
-  let code = instruments[0][0];
+  let code = null;
   let range = '1d';
   let mode = 'line';
   let equityRange = '1d';
@@ -163,12 +162,14 @@
   }
 
   const priceCard = node('article', 'card ch-card');
-  const instrumentsUI = group('종목 선택', instruments, value => {
+  const pick = value => {
     if (code === value) return;
     code = value;
     resetCursor();
     update();
-  }, 'ch-instruments');
+  };
+  let instrumentsUI = group('보유 종목 선택', instruments, pick, 'ch-instruments');
+  instrumentsUI.element.hidden = true;
 
   const quote = node('div', 'ch-quote');
   const priceHeading = node('h1', 'ch-sr', '종목 시세');
@@ -313,10 +314,10 @@
   }
 
   function requiredKeys() {
-    const keys = new Set([chartKey(code, range)]);
+    const keys = new Set(code ? [chartKey(code, range)] : []);
     if (equityRange === '1d') keys.add('equity');
     if (history.length >= 2) {
-      for (const [symbol] of instruments) keys.add(chartKey(symbol, 'all'));
+      for (const [symbol] of bench) keys.add(chartKey(symbol, 'all'));
     }
     return keys;
   }
@@ -563,7 +564,8 @@
       }
       indexes.push(index);
     });
-    for (const trade of list(state?.trades)) {
+    const x = UI.focus?.exec;
+    for (const trade of [...list(state?.trades), ...list(x?.fills), ...list(x?.direct?.fills)]) {
       if (trade?.code !== code || !['buy', 'sell'].includes(trade.side) ||
           !finite(trade.qty) || trade.qty <= 0) continue;
       const time = parseTime(trade.at);
@@ -803,9 +805,16 @@
     const entry = cache.get(chartKey(code, range));
     const data = entry?.data;
     const source = data?.bars || [];
-    const holding = list(state?.holdings).find(item => item?.code === code);
+    const holding = UI.held(state).find(item => item?.code === code);
     const candle = mode === 'candle' && range !== '5d';
     const instrument = instruments.find(item => item[0] === code);
+    for (const element of [quote, rangeUI.element, toolbar, delayNote]) element.hidden = !instrument;
+    if (!instrument) {
+      message(priceWarning, ''); message(priceNote, '');
+      priceLegend.hidden = priceDetail.hidden = true;
+      clearPlot(pricePlot, state ? '지금 들고 있는 종목이 없어요. 사면 여기에 차트가 나와요.' : '불러오고 있어요.');
+      return;
+    }
     const latest = source.at(-1);
     const current = latest?.c ?? (finite(holding?.price) && holding.price > 0 ? holding.price : null);
     const previous = data?.prevClose;
@@ -814,7 +823,7 @@
     rangeUI.select(range);
     modeUI.select(candle ? 'candle' : 'line');
     modeUI.buttons.get('candle').disabled = range === '5d';
-    setText(priceHeading, `${instrument[2]} 현재가`);
+    setText(priceHeading, `${instrument[1]} 현재가`);
     setText(priceValue, money(current));
     setText(changeValue, signedMoney(change));
     setText(changeRate, finite(change) ? `(${percent(change / previous)})` : '');
@@ -1013,7 +1022,7 @@
       clearPlot(comparePlot, '비교는 내일부터 표시돼요.');
       return;
     }
-    const entries = instruments.map(([symbol]) => cache.get(chartKey(symbol, 'all')));
+    const entries = bench.map(([symbol]) => cache.get(chartKey(symbol, 'all')));
     const failed = entries.some(entry => entry?.error);
     const delayed = entries.some(entry => entry?.data?.delayed);
     if (failed) {
@@ -1031,10 +1040,9 @@
     const prices = entries.map(entry => new Map(entry.data.bars.map(bar => [bar.date, bar.c])));
     const common = [];
     for (const point of history) {
-      const domestic = prices[0].get(point.date);
-      const overseas = prices[1].get(point.date);
-      if (!finite(domestic) || !finite(overseas)) continue;
-      common.push({ time: point.time, date: point.date, values: [point.value, domestic, overseas] });
+      const closes = prices.map(map => map.get(point.date));
+      if (!closes.every(finite)) continue;
+      common.push({ time: point.time, date: point.date, values: [point.value, ...closes] });
     }
     if (common.length < 2) {
       clearPlot(comparePlot, '같은 거래일의 자료가 이틀 이상 쌓이면 비교할 수 있어요.');
@@ -1074,7 +1082,8 @@
     state = null;
     history = [];
     cache.clear();
-    code = instruments[0][0];
+    code = null;
+    syncHeld();
     range = '1d';
     mode = 'line';
     equityRange = '1d';
@@ -1109,12 +1118,38 @@
     const wasOpen = state?.marketOpen;
     state = next;
     history = readHistory(next.equityHistory);
+    syncHeld();
     if (wasOpen !== undefined && wasOpen !== next.marketOpen) {
       for (const [key, entry] of cache) {
         if (key === 'equity' || key.endsWith('range=1d')) entry.at = 0;
       }
     }
     update();
+  });
+
+  // 들고 있는 종목이 바뀌면 위쪽 버튼과 비교 대상을 다시 만든다
+  function syncHeld() {
+    const rows = (state ? UI.held(state) : []).filter((item, i, all) => all.findIndex(other => other.code === item.code) === i), tag = { top5: '단타 top5', direct: '직접 매매', '': '장타' };
+    const next = rows.map(item => [item.code, item.name, tag[item.role]]);
+    if (JSON.stringify(next) === JSON.stringify(instruments)) return;
+    instruments = next;
+    const long = rows.filter(item => !item.role).map(item => [item.code, item.name]);
+    bench = long.length ? long : [[LONG, 'TIGER 미국S&P500']];
+    seriesNames = ['내 계좌', ...bench.map(item => item[1])];
+    const fresh = group('보유 종목 선택', instruments, pick, 'ch-instruments');
+    fresh.element.hidden = !instruments.length;
+    instrumentsUI.element.replaceWith(fresh.element);
+    instrumentsUI = fresh;
+    if (!instruments.some(item => item[0] === code)) {
+      code = instruments[0]?.[0] || null;
+      resetCursor();
+    }
+  }
+  window.addEventListener('ai:focus', () => {
+    if (!state) return;
+    const before = JSON.stringify(instruments);
+    syncHeld();
+    if (before !== JSON.stringify(instruments)) update();
   });
 
   document.addEventListener('autoinvest:tab', event => {

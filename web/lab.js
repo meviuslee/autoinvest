@@ -1,7 +1,8 @@
 (() => {
   'use strict';
-  const root = document.getElementById('lab');
-  if (!root) return;
+  const panel = document.getElementById('lab');
+  if (!panel) return;
+  const root = panel.appendChild(document.createElement('div'));   // 위쪽 머리(game.js)는 다시 그릴 때 건드리지 않는다
   const NS = 'http://www.w3.org/2000/svg';
   const won = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
   const pct = (v, sign = true, digits = 2) => Number.isFinite(v) ? `${sign && v > 0 ? '+' : v < 0 ? '−' : ''}${(Math.abs(v) * 100).toFixed(digits)}%` : '—';
@@ -88,15 +89,15 @@
   function render() {
     if (!active) return;
     seen = root.clientWidth;
-    const top = root.scrollTop, title = el('h1', 'page-title', '투자법 비교');
-    if (!data) return root.replaceChildren(title, el('p', 'empty', failed ? '불러오지 못했어요. 잠시 후 다시 시도할게요.' : '불러오고 있어요.'));
+    const top = panel.scrollTop;
+    if (!data) return root.replaceChildren(el('p', 'empty', failed ? '불러오지 못했어요. 잠시 후 다시 시도할게요.' : '불러오고 있어요.'));
     const ranked = [...data.strategies].sort((a, b) => b.ret - a.ret);
     const note = failed || data.error ? el('p', 'notice warn', '최근 시세를 가져오지 못해 마지막 결과를 보여주고 있어요.') : null;
-    root.replaceChildren(title,
+    root.replaceChildren(
       el('article', 'card', el('div', 'section-head', el('h2', '', '가상 수익률', window.Help?.button('lab')), el('span', 'tag', '각 1,000만원')), ...(note ? [note] : []), chart(ranked),
         el('div', 'lb-list', ...ranked.map(card))),
       el('p', 'fine lab-note', '모두 가상 계산이라 모의계좌 주문과는 관계없어요. 비용과 세금(15.4%)을 뺀 결과예요.'));
-    root.scrollTop = top;
+    panel.scrollTop = top;
   }
   async function load() {
     clearTimeout(timer);

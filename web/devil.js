@@ -19,10 +19,22 @@
     worry: EYES + CHEEKS + '<path d="M228 262 q14 -14 28 0 t28 0" fill="none" stroke="#2a0c05" stroke-width="8" stroke-linecap="round"/>'
       + '<path d="M360 150 q-14 24 0 34 q14 -10 0 -34z" fill="#9ed8ff" stroke="#2b6fb0" stroke-width="3"/>',
   };
+  // 화면마다 다른 소품. 그림은 그대로 두고 위에 얹는다
+  const L = 'stroke="#2a0c05" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"';
+  const GEAR = {
+    crown: `<g ${L}><path d="M196 122 L188 58 L226 86 L256 40 L286 86 L324 58 L316 122 Q256 104 196 122 Z" fill="#ffc933"/><circle cx="256" cy="88" r="9" fill="#f2443f" stroke-width="5"/></g>`,
+    glasses: `<g ${L} fill="#fff" fill-opacity=".28"><circle cx="212" cy="208" r="36"/><circle cx="300" cy="208" r="36"/><path d="M247 202 q9 -8 18 0M176 200 L142 190M336 200 L370 190" fill="none"/></g>`,
+    scope: `<g ${L} transform="rotate(-28 104 250)"><rect x="88" y="226" width="56" height="34" rx="8" fill="#8a5a2b"/><rect x="38" y="220" width="56" height="46" rx="8" fill="#c98a2e"/><rect x="4" y="212" width="40" height="62" rx="10" fill="#ffc933"/><path d="M12 224 v38" stroke="#fff" stroke-width="6"/></g><circle cx="106" cy="262" r="17" fill="#f04a4a" ${L}/>`,
+    cap: `<g ${L}><path d="M178 116 Q256 84 334 116 L334 92 L178 92 Z" fill="#3f2f86"/><path d="M256 30 L388 76 L256 122 L124 76 Z" fill="#6b4fd8"/><path d="M256 76 L374 90 L374 136" fill="none" stroke="#ffc933" stroke-width="7"/><circle cx="374" cy="142" r="10" fill="#ffc933" stroke-width="5"/></g>`,
+    sword: `<g ${L}><path d="M92 226 L84 96 L104 62 L124 96 L116 226 Z" fill="#dfe6f2"/><path d="M104 84 V214" stroke="#9aa6bb" stroke-width="6"/><path d="M64 222 H144 L138 244 H70 Z" fill="#ffc933"/><circle cx="104" cy="262" r="18" fill="#f04a4a"/></g><path d="M152 160 Q256 126 360 160 L364 184 Q256 150 148 184 Z" fill="#6b4fd8" ${L}/><path d="M262 134 L246 156 H258 L250 174 L272 150 H259 Z" fill="#ffd84d"/>`,
+    chest: `<g ${L}><path d="M82 380 Q82 346 118 346 H190 Q226 346 226 380 V396 H82 Z" fill="#b8742c"/><rect x="82" y="392" width="144" height="60" rx="6" fill="#d08a38"/><path d="M96 390 q14 -18 30 -4 q12 -16 30 0 q14 -14 34 4" fill="#ffd84d" stroke-width="6"/><rect x="140" y="386" width="28" height="32" rx="6" fill="#ffc933" stroke-width="6"/></g>`,
+    scroll: `<g ${L}><path d="M66 150 H142 V272 H66 Z" fill="#fff3d6"/><rect x="54" y="136" width="100" height="24" rx="12" fill="#e9c98c"/><rect x="54" y="262" width="100" height="24" rx="12" fill="#e9c98c"/><path d="M82 182 H126M82 204 H126M82 226 H110" stroke="#a9793a" stroke-width="7"/></g><circle cx="146" cy="258" r="16" fill="#f04a4a" ${L}/>`,
+    helmet: `<g ${L}><path d="M150 146 Q154 62 256 58 Q358 62 362 146 Z" fill="#ffc933"/><path d="M232 62 Q256 52 280 62 V138 H232 Z" fill="#ffdc6b"/><path d="M128 146 Q256 118 384 146 Q388 164 370 164 Q256 138 142 164 Q124 164 128 146 Z" fill="#f0ae1c"/></g>`,
+  };
   let n = 0;
-  function svg(mood = 'calm', label = '') {
+  function svg(mood = 'calm', label = '', gear = '') {
     const m = FACE[mood] ? mood : 'calm', k = `dv${++n}-`;   // 그림마다 그라데이션 id를 따로: 숨은 탭의 같은 id를 가리키면 색이 안 나온다
-    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '마왕'}">${ART.replaceAll('dv-', k)}<g>${FACE[m]}</g>${SHINE}</svg>`;
+    return `<svg class="devil dv-${m}" viewBox="78 40 420 420" role="img" aria-label="${label || '마왕'}">${ART.replaceAll('dv-', k)}<g>${FACE[m]}</g>${SHINE}${GEAR[gear] || ''}</svg>`;
   }
   window.Devil = { svg };
 })();

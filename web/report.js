@@ -19,6 +19,7 @@
       const r = await fetch('/api/reports', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!r.ok) { box.hidden = true; return; }
       reports = (await r.json()).reports || [];
+      window.dispatchEvent(new CustomEvent('ai:reports', { detail: reports }));
       idx = Math.min(idx, Math.max(0, reports.length - 1));
       render();
     } catch { /* 다음 차례에 */ }

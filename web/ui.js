@@ -115,7 +115,19 @@
     if (open) { document.querySelector('#nav [data-tab="daytrade"]')?.click(); window.scrollTo(0, 0); }
     window.dispatchEvent(new Event('ai:view'));
   }
-  window.UI = { el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, pull, view, focus: null, now: 'top5' };
+  // 지금 들고 있는 종목 전부(장타 ETF + top5 + 직접 매매). /api/state에는 장타 ETF만 있어서 매매 데스크가 든 종목을 합친다.
+  // 장타 ETF의 수량은 계좌 전체 잔고라 직접 산 것까지 들어 있다(같은 코드를 또 넣으면 두 번 센다). top5와 직접은 장부가 따로라 둘 다 보인다
+  function held(state) {
+    const eq = state?.equity, x = UI.focus?.exec, out = (state?.holdings || []).filter((h) => h.qty > 0).map((h) => ({ ...h, role: '' }));
+    if (!x || x.off) return out;
+    for (const [role, list] of [['top5', x.held], ['direct', x.direct?.held]]) for (const h of list || []) {
+      if (!(h.qty > 0) || out.some((o) => !o.role && o.code === h.code)) continue;
+      const value = h.qty * h.price, paid = h.qty * h.avgPrice;
+      out.push({ ...h, role, value, pnl: Math.round(value - paid), pnlRate: paid > 0 ? value / paid - 1 : NaN, weight: eq > 0 ? value / eq : NaN });
+    }
+    return out;
+  }
+  window.UI = { held, el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, pull, view, focus: null, now: 'top5' };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(b.dataset.view, !b.classList.contains('dt-view')); });
   document.addEventListener('DOMContentLoaded', () => { let v; try { v = localStorage.getItem('dt-view'); } catch { /* 저장이 막힌 환경 */ } view(v); pull(); });
 })();

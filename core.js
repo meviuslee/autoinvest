@@ -699,11 +699,11 @@ class Desk {
     o.filled = q; o.amt = amt;
     if (q >= o.qty) o.open = false;
     const avg = q ? amt / q : 0, f = this.s.fills.find((x) => x.id === o.id && x.day === this.s.day);
-    if (f) Object.assign(f, { qty: q, price: Math.round(avg), avg }); else this.s.fills.unshift({ id: o.id, day: this.s.day, at: M.isoKst(this.now()), code: o.code, side: o.side, qty: q, price: Math.round(avg), avg, sleeve: o.sleeve, kind: o.kind, pnl: null });
+    if (f) Object.assign(f, { qty: q, price: Math.round(avg), avg }); else this.s.fills.unshift({ id: o.id, day: this.s.day, at: M.isoKst(this.now()), code: o.code, side: o.side, qty: q, price: Math.round(avg), avg, sleeve: o.sleeve, kind: o.kind, why: o.ref?.why || null, pnl: null });
     const g = this.s.fills.find((x) => x.id === o.id && x.day === this.s.day);
-    if (o.side === 'sell' && o.basis) g.pnl = Math.round(amt * (1 - FEE - TAX) - o.basis * q * (1 + FEE));
+    if (o.side === 'sell' && o.basis) { g.cost = Math.round(o.basis * q * (1 + FEE)); g.pnl = Math.round(amt * (1 - FEE - TAX) - g.cost); }
     if (!q) this.s.fills = this.s.fills.filter((x) => x !== g);
-    this.s.fills.length = Math.min(this.s.fills.length, 300);
+    this.s.fills.length = Math.min(this.s.fills.length, 1000);   // 기록 탭이 보여 주는 단타·직접 매매 내역
     if (dq > 0 && (q >= o.qty || !o.told)) {   // 한 주문이 여러 번 나뉘어 체결돼도 처음과 끝에만 알린다
       o.told = true;
       this.notify(`${o.sleeve === 'top5' ? 'top5' : '직접'} ${o.side === 'buy' ? '매수' : '매도'} 체결`, `${this.names(o.code) || o.code} ${q}${q < o.qty ? `/${o.qty}` : ''}주 · ${won(avg)}원 (모의)`);
@@ -5303,6 +5303,7 @@ async function route(method, path, query, b) {
     const bars = query.get('bars') ? Object.fromEntries((book?.codes || []).map((c) => [c, (live?.barsNow(c) || []).map((b) => [b.t, b.o, b.h, b.l, b.c])])) : undefined;
     return { book, exec, bars, live: live ? live.view() : { state: 'off' }, open: !!desk?.marketOpen(), quotes: Object.keys(items).length ? { at: M.isoKst(), items } : null };
   }
+  if (key === 'GET /api/fills') return { fills: desk ? desk.s.fills.map((f) => ({ ...f, sleeve: f.sleeve || 'top5', name: nameFor(f.code) || focusBook?.view()?.names?.[f.code] || f.code })) : [] };   // 기록 탭
   if (key === 'GET /api/find') {   // 종목 찾기(이름·코드)
     const q = String(query.get('q') || '').trim().toLowerCase().replace(/\s/g, '');
     if (!q) return { items: [] };

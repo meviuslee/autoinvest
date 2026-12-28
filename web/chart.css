@@ -503,3 +503,8 @@
 .ch-detail-values { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4px 10px; font-size: .82rem; }
 .ch-detail .ch-field { white-space: nowrap; }
 .ch-card .fine { margin-top: 6px; }
+
+/* 12/28 보유 종목만: 종목 수가 그때그때 달라서 칸 수를 화면에 맞춘다 */
+.ch-instruments { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.ch-instruments button strong { font-size: .88rem; line-height: 1.25; }
+.ch-series.ch-series-1:only-of-type { stroke-dasharray: none; }
