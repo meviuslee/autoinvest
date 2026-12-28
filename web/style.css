@@ -1871,3 +1871,36 @@ footer { margin: 12px 0 8px; }
 
 .item-value strong { white-space: nowrap; }
 #history-list .item-value strong, #trades .item-value strong { font-size: .92rem; }
+
+/* 장타·단타 비교 카드(versus.js)와 리포트 A안 */
+.vs-q { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.vs-q:first-child { padding-top: 2px; }
+.vs-q h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 400; }
+.vs-row { display: grid; grid-template-columns: 8.4em 1fr auto; align-items: center; gap: 9px; min-height: 26px; font-size: .88rem; }
+.vs-row b { min-width: 4.6em; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vs-track { position: relative; height: 12px; }
+.vs-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--line-strong, #c9c4d6); }
+.vs-track i.day, .rp-two .day::before { background: #1fa37a; } .vs-track i.long, .rp-two .long::before { background: #6b4fd8; } .rp-two .own::before { background: #f0a020; }
+.vs-say { margin: 8px 0 0; padding: 7px 11px; border-radius: 11px; background: var(--soft, #f1eff6); font-size: .88rem; }
+.vs-say.good { background: var(--mint-soft); color: var(--mint-strong); }
+#bench-verdict.vs-note { margin: 12px 0 0; padding: 8px 11px; border-radius: 11px; background: var(--warning-soft); color: var(--warning); font-size: .86rem; }
+.rp-mood .rp-big { font-size: 1.08rem; } .rp-mood .rp-big b { font-weight: 400; }
+.rp-tiny { margin: 6px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; } .rp-mood .rp-tiny { margin: 2px 0 0; color: var(--muted); font-size: .84rem; }
+.rp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px; }
+.rp-two > div { position: relative; padding: 12px 12px 12px 18px; border-radius: 15px; background: var(--soft, #f1eff6); overflow: hidden; }
+.rp-two > div::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+.rp-two span { display: block; color: var(--muted); font-size: .8rem; } .rp-two strong { display: block; font-size: 1.12rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.rp-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 6px; } .rp-title h3 { margin: 0; font-size: 1.02rem; font-weight: 400; }
+.rp-why { list-style: none; margin: 0; padding: 0; } .rp-why li { position: relative; padding: 4px 0 4px 17px; font-size: .92rem; line-height: 1.5; } .rp-why li::before { content: ''; position: absolute; left: 3px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: #1fa37a; } .rp-why b { font-weight: 400; white-space: nowrap; }
+.rp-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; } .rp-three .fx-stat, .rp-three .fx-stat:first-child { background: var(--soft, #f1eff6); } .rp-three .fx-stat:first-child span { color: var(--muted); }
+.rp-facts { margin-top: 10px; }
+/* 종목 설명 시트: 호재·악재 */
+.co-h { display: flex; align-items: center; gap: 7px; margin: 16px 0 6px; font-size: 1rem; font-weight: 400; } .co-h small { margin-left: auto; color: var(--muted); font-size: .76rem; }
+.co-h::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: #1fa37a; } .co-h.bad::before { background: #e08a1e; } .co-h.etc::before { background: var(--muted); }
+.co-list { list-style: none; margin: 0; padding: 0; } .co-list li + li { border-top: 1px solid var(--line); }
+.co-list a { display: block; padding: 9px 0; color: var(--text); text-decoration: none; font-size: .92rem; line-height: 1.45; } .co-list small { display: block; margin-top: 2px; color: var(--muted); font-size: .76rem; }
+.co-list em { display: block; margin-top: 3px; font-style: normal; color: var(--mint-strong); font-size: .84rem; } .co-h.bad + .co-list em { color: var(--warning); }
+.co-box { margin-bottom: 16px; } .co-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; } .co-stat .fx-stat, .co-stat .fx-stat:first-child { background: var(--soft, #f1eff6); } .co-stat .fx-stat:first-child span { color: var(--muted); }
+.co-empty { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.55; }
+.mb-good { display: block; margin-top: 3px; color: var(--mint-strong); font-size: .8rem; line-height: 1.45; }
+#bench-since:empty { display: none; }

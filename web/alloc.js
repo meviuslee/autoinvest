@@ -1,4 +1,4 @@
-// 매매 탭 '비율' 화면: 주력 ETF / top5 / 직접·현금 비율을 정하고, 바꾼 날부터 '안 바꿨다면'과 비교한다(/api/alloc).
+// 매매 탭 '비율' 화면: 장타 ETF / top5 / 직접·현금 비율을 정하고, 바꾼 날부터 '안 바꿨다면'과 비교한다(/api/alloc).
 (() => {
   'use strict';
   const box = document.getElementById('al2-card');
@@ -28,7 +28,7 @@
   $('al2-go').onclick = () => {
     const s = { ...to }, held = v.flat === false;
     UI.ask({ title: '비율을 바꿀까요?', action: '이 비율로 바꾸기', rows: KEYS.map((k) => [v.names[k], `${p100(v.cur[k])}% → ${p100(s[k])}%`]),
-      note: held ? 'top5가 종목을 들고 있어서, 모두 판 뒤에 바뀌어요. 그 전에는 취소할 수 있어요.' : '주력 ETF는 장중에 맞춰 사고팔고, top5는 다음에 살 때부터 새 금액으로 사요.',
+      note: held ? 'top5가 종목을 들고 있어서, 모두 판 뒤에 바뀌어요. 그 전에는 취소할 수 있어요.' : '장타 ETF는 장중에 맞춰 사고팔고, top5는 다음에 살 때부터 새 금액으로 사요.',
       run: async () => { await send(s); UI.toast(v.pending ? 'top5를 모두 판 뒤에 바뀌어요.' : '비율을 바꿨어요.'); } });
   };
   $('al2-undo').onclick = async () => { $('al2-undo').disabled = true; try { await send({ ...v.cur }); UI.toast('비율 변경을 취소했어요.'); } catch (e) { UI.toast(e.message); } finally { $('al2-undo').disabled = false; } };
@@ -62,7 +62,7 @@
     for (const k of KEYS) { const tr = el('tr'); tr.append(el('td', '', v.names[k]), el('td', '', `${p100(b.from[k])} → ${p100(b.to[k])}%`), el('td', tone(b.ret[k]), pct(b.ret[k])), el('td', tone(b.drawdown[k]), pct(b.drawdown[k]))); tb.append(tr); }
     kids.push(tb);
     if (sells.length) { const p = el('p', 'muted small', `직접 매매로 판 손익 ${sells.length}건 · `); p.append(el('b', tone(pnl), UI.swon(pnl))); kids.push(p); }
-    kids.push(el('p', 'fine', '몫마다 실제로 번 비율에 각 비율을 곱해 비교해요. 주력을 맞추며 사고판 수수료는 빠져 있어요.'));
+    kids.push(el('p', 'fine', '몫마다 실제로 번 비율에 각 비율을 곱해 비교해요. 장타를 맞추며 사고판 수수료는 빠져 있어요.'));
     if (v.hist.length) { const dt = el('details', 'fx-more'), ul = el('ul', 'al-hist'); dt.append(el('summary', '', '바꾼 기록')); for (const h of v.hist) { const li = el('li'); li.append(el('span', '', `${h.day.slice(5).replace('-', '.')} ${h.at.slice(11, 16)}`), el('span', '', `${text(h.from)} → ${text(h.to)}`)); ul.append(li); } dt.append(ul); kids.push(dt); }
     const wasOpen = out.querySelector('details')?.open; out.replaceChildren(...kids); if (wasOpen) out.querySelector('details').open = true;
   }

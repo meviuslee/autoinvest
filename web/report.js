@@ -11,7 +11,7 @@
   const both = (w, r) => (Number.isFinite(w) ? `${swon(w)} (${pct(r)})` : pct(r));   // 예전 리포트에는 금액이 없다
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
-  let reports = [], idx = 0;
+  let reports = [], idx = 0, open = false;
 
   async function load() {
     if (document.hidden) return;
@@ -35,23 +35,43 @@
     $('rp-next').disabled = idx <= 0;
     const body = [];
 
-    if (window.Devil && Number.isFinite(a.today)) {
-      const m = el('div', 'rp-mood'), d = el('span', 'dv-box'), gap = Number.isFinite(a.k200) ? a.today - a.k200 : null;
-      d.innerHTML = Devil.svg(a.today > 0.002 ? 'happy' : a.today < -0.002 ? 'cry' : 'calm', '이날 마왕 기분');
-      const say = a.today > 0.002 ? '오른 날이야!' : a.today < -0.002 ? '내린 날이야…' : '잔잔한 날이었어.';
-      m.append(d, el('p', '', say + (gap == null ? '' : Math.abs(gap) < 0.0005 ? ' KODEX 200과 거의 같았어.' : ` KODEX 200보다 ${(Math.abs(gap) * 100).toFixed(2)}%p ${gap > 0 ? '앞섰어.' : '뒤졌어.'}`)));
-      body.push(m);
-    }
     const stat = (k, v, c) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', v)); return d; };
-    const stats = el('div', 'fx-stats rp-stats');
-    stats.append(stat('내 계좌 하루', pct(a.today), tone(a.today)), stat('KODEX 200', pct(a.k200), tone(a.k200)), stat('미국 S&P500', pct(a.sp), tone(a.sp)));
-    const facts = el('dl', 'facts');
-    if (Number.isFinite(a.todayWon)) facts.append(fact('하루 손익', swon(a.todayWon), tone(a.todayWon)));
-    facts.append(fact('누적 수익률', pct(a.total), tone(a.total)), fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
-    body.push(stats, facts);
-
-    const notes = (r.notes || []).filter((n) => !/^계좌 .* vs |^모닝 브리프 업종 예측/.test(n));   // 위 숫자 칸·아래 채점과 같은 말은 빼고
+    const L = r.long, T = r.top5, D = r.direct && Number.isFinite(r.direct.won) ? r.direct : null, sold = T?.picks?.some((p) => p.r != null);
+    if (window.Devil && Number.isFinite(a.today)) {
+      const m = el('div', 'rp-mood'), d = el('span', 'dv-box'), say = el('div'), top = el('p', 'rp-big', '이날 ');
+      d.innerHTML = Devil.svg(a.today > 0.002 ? 'happy' : a.today < -0.002 ? 'cry' : 'calm', '이날 마왕 기분');
+      top.append(el('b', tone(a.today), both(a.todayWon, a.today)));
+      let sub = '';
+      if (L && T && Number.isFinite(T.won)) sub = L.won > 0 && T.won > 0 && a.todayWon > 0 ? `번 돈의 ${Math.round(Math.min(1, T.won / a.todayWon) * 100)}%가 단타에서 나왔어요`
+        : T.won > 0 && L.won < 0 ? '단타는 벌고 장타는 잃었어요' : T.won < 0 && L.won > 0 ? '장타는 벌고 단타는 잃었어요' : T.won < 0 && L.won < 0 ? '장타와 단타 모두 줄었어요' : '';
+      say.append(top); if (sub) say.append(el('p', 'rp-tiny', sub)); m.append(d, say); body.push(m);
+    }
+    if (L || (r.v === 2 && T)) {
+      const two = el('div', 'rp-two'), tile = (c, k, w, x) => { const d = el('div', c); d.append(el('span', '', k), el('strong', tone(w ?? x), Number.isFinite(w) ? swon(w) : pct(x)), el('span', '', Number.isFinite(w) ? pct(x) : '')); return d; };
+      two.append(tile('long', '장타 · S&P500', L?.won, L?.ret), tile('day', '단타 · top5', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
+      body.push(two);
+    } else {   // 예전 형식의 리포트
+      const stats = el('div', 'fx-stats rp-stats');
+      stats.append(stat('내 계좌 하루', pct(a.today), tone(a.today)), stat('KODEX 200', pct(a.k200), tone(a.k200)), stat('미국 S&P500', pct(a.sp), tone(a.sp)));
+      body.push(stats);
+    }
+    const title = (t, tag) => { const h = el('div', 'rp-title'); h.append(el('h3', '', t)); if (tag) h.append(el('span', 'tag', tag)); return h; };
+    if (r.why?.length) {
+      const ul = el('ul', 'rp-why');
+      for (const w of r.why) { const li = el('li', '', w.text); if (Number.isFinite(w.won)) li.append(' ', el('b', tone(w.won), swon(w.won)), '.'); ul.append(li); }
+      body.push(title('왜 이런 결과가 나왔나', '기록으로 자동 작성'), ul);
+    }
+    const c = r.record;
+    if (c?.n) {
+      const st = el('div', 'rp-three'); st.append(stat('승률', `${Math.round(c.win / c.n * 100)}%`), stat('평균 이익', pct(c.up), tone(c.up)), stat('평균 손실', pct(c.down), tone(c.down)));
+      body.push(title('단타 누적 성적', `${c.days}거래일`), st, el('p', 'rp-tiny', `${c.n}번 중 ${c.win}번 이익 · 한 번에 평균 ${pct(c.avg)} · 수수료·세금 전${c.n < 100 ? ' · 아직 적어서 운이 커요' : ''}`));
+    }
+    const notes = (r.notes || []).filter((n) => !/^계좌 .* vs |^모닝 브리프 업종 예측/.test(n) && !(r.v === 2 && /^단타 top5: /.test(n)));   // 위에서 이미 말한 것은 빼고
     if (notes.length) { const ul = el('ul', 'rp-notes'); notes.forEach((n) => ul.append(el('li', '', n))); body.push(ul); }
+    const facts = el('dl', 'facts rp-facts');
+    facts.append(fact('누적 수익률', pct(a.total), tone(a.total)), fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
+    if (r.v === 2) facts.append(fact('이날 KODEX 200', pct(a.k200), tone(a.k200)), fact('이날 미국 S&P500 ETF', pct(a.sp), tone(a.sp)));
+    const head = body.splice(0); body.push(facts);
 
     // 한 줄 = 왼쪽 설명 · 오른쪽 숫자, 아래 작은 줄(선택)
     const hm = (t) => (t ? `${t.slice(0, 2)}:${t.slice(2)}` : '');
@@ -70,11 +90,11 @@
     };
     const fill = (f, nm) => row(`${f.at} ${nm} ${f.side === 'buy' ? '매수' : '매도'}`, `${f.qty}주 · ${won(f.price)}`);
 
-    section('주력 ETF', `체결 ${r.trades.length}건`, '', r.trades.map((t) => fill(t, t.name)), '비중 조정이 없었어요. 주 1회 점검해서 목표와 2%p 넘게 벌어졌을 때만 맞춰요.');
+    section('장타', `체결 ${r.trades.length}건`, '', r.trades.map((t) => fill(t, t.name)), '비중 조정이 없었어요. 주 1회 점검해서 목표와 2%p 넘게 벌어졌을 때만 맞춰요.');
     if (r.side) section('ETF 단타 (2026-12-28에 끝냄)', [pct(r.side.ret), `체결 ${r.side.fills.length}건`], tone(r.side.ret), r.side.fills.map((f) => fill(f, NAMES[f.code] || f.code)), '이날은 거래가 없었어요.');
     if (r.top5) {
       const t = r.top5;
-      section('단일종목 top5', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
+      section('단타 top5', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
         const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
         const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
         return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt, p.code, p.name);
@@ -89,7 +109,9 @@
       const sc = r.brief.score;
       section('모닝 브리프 채점', sc ? (sc.calls ? `업종 예측 ${sc.hits}/${sc.calls} 적중` : '업종 예측 없음') : '채점 대기', '', [], '', r.brief.title || '');
     }
-    $('rp-body').replaceChildren(...body);
+    const more = el('details', 'fx-more'); more.open = open; more.append(el('summary', '', '체결 내역과 자세한 숫자'), ...body);
+    more.addEventListener('toggle', () => { open = more.open; });
+    $('rp-body').replaceChildren(...head, more);
   }
 
   $('rp-prev').onclick = () => { if (idx < reports.length - 1) { idx++; render(); } };

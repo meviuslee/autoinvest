@@ -29,7 +29,7 @@
     box.hidden = false;
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     document.getElementById('mb-day').textContent = `${b.day.slice(5).replace('-', '.')}${b.day === today ? ' 오늘' : ' 지난 브리프'}`;
-    note.textContent = `기사 ${b.articles}건을 AI가 정리했어요. 숫자는 시세 자료에서 직접 받았어요.`;
+    note.textContent = `기사 ${b.articles}건${b.stockItems ? `과 종목 소식 ${b.stockItems}건` : ''}을 AI가 정리했어요. 숫자는 시세 자료에서 직접 받았어요.`;
     window.PickWhy = { ...(b.pickWhy || {}), day: b.day.slice(5).replace('-', '.') };   // 종목 설명 시트에서 '고른 이유'로 보여 준다
     const sc = score;
     const scoreLine = el('p', 'fine', sc?.days ? `지금까지 업종 예측 ${sc.calls}번 중 ${sc.hits}번 맞았어요(${Math.round(sc.hitRate * 100)}%, ${sc.days}일). 꾸준히 50%를 넘어야 믿을 만해요.` : '업종 예측 성적은 장이 끝나면 매겨요.');
@@ -38,9 +38,9 @@
     const sum = el('p', 'mb-sum' + (open ? '' : ' clamp'), b.summary);
     const picks = el('div', 'mb-picks');
     if (b.picks?.length) {
-      picks.append(el('h3', '', `${b.day === today ? '오늘의' : '지난'} 후보 ${b.picks.length}종목`), el('p', 'fine', '단일종목 top5에 쓰여요. 09:10~09:30에 오르는 종목만 사요.'));
+      picks.append(el('h3', '', `${b.day === today ? '오늘의' : '지난'} 후보 ${b.picks.length}종목`), el('p', 'fine', '단타 top5에 쓰여요. 09:10~09:30에 오르는 종목만 사요. 종목을 누르면 호재와 수급을 볼 수 있어요.'));
       const ol = el('ol');
-      for (const c of b.picks) { const li = el('li', 'tappable'); li.dataset.code = c; li.dataset.name = b.pickNames?.[c] || ''; li.append(el('strong', '', b.pickNames?.[c] || c), el('span', '', b.pickWhy?.[c] || '')); ol.append(li); }
+      for (const c of b.picks) { const li = el('li', 'tappable'); li.dataset.code = c; li.dataset.name = b.pickNames?.[c] || ''; li.append(el('strong', '', b.pickNames?.[c] || c), el('span', '', b.pickWhy?.[c] || '')); const g = b.pickInfo?.[c]?.good?.[0]; if (g) li.append(el('small', 'mb-good', `호재 · ${g.title}`)); ol.append(li); }
       picks.append(ol);
     }
     const bias = Object.entries(b.koreaBias || {});

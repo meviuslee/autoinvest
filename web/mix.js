@@ -1,10 +1,10 @@
-// 홈 '계좌 구성' 카드: 주력 ETF · top5 · 직접 매매가 지금 각각 얼마인지. 주력 = 전체 − top5 − 직접.
+// 홈 '계좌 구성' 카드: 장타 ETF · top5 · 직접 매매가 지금 각각 얼마인지. 장타 = 전체 − top5 − 직접.
 (() => {
   'use strict';
   const box = document.getElementById('mix-card');
   if (!box) return;
   const { el, won, swon, dayWon, pct, tone, today } = UI, $ = (id) => document.getElementById(id);
-  let equity = null, ex = null;
+  let equity = null, ex = null, long = null;   // long: 장타의 하루 손익(server/versus.js longDay)
   const todayRet = (v) => UI.dayRet(v?.today);
   const dayName = (d) => !d || d === today() ? '오늘' : d.slice(5).replace('-', '.');
   function render() {
@@ -12,8 +12,8 @@
     if (!(equity > 0) || !top || !Number.isFinite(top.value)) { box.hidden = true; return; }
     const direct = own?.value || 0, share = { top5: top.share, direct: own?.share || 0 };
     const rows = [
-      ['core', 'holdings', '주력 ETF', '지수 ETF · 오래 보유', 1 - share.top5 - share.direct, equity - top.value - direct, null],
-      ['top5', 'top5', '단일종목 top5', '매일 5종목 · 오전만', share.top5, top.value, todayRet(top), top.today?.day, dayWon(top.today)],
+      ['core', 'holdings', '장타 · 미국 S&P500', '오래 보유', 1 - share.top5 - share.direct, equity - top.value - direct, long?.ret, long?.day, long?.won],
+      ['top5', 'top5', '단타 · top5', '오전만', share.top5, top.value, todayRet(top), top.today?.day, dayWon(top.today)],
       ...(share.direct || direct >= 1 ? [['direct', 'direct', '직접 매매·현금', '내가 고른 종목', share.direct, direct, todayRet(own), own.today?.day, dayWon(own.today)]] : [])
     ];
     box.hidden = false;
@@ -33,5 +33,6 @@
   $('mix-list').addEventListener('click', (e) => { const li = e.target.closest('[data-go]'); if (li) go(li.dataset.go); });
   $('mix-list').addEventListener('keydown', (e) => { const li = e.target.closest('[data-go]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(li.dataset.go); } });
   window.addEventListener('ai:equity', (e) => { equity = e.detail; render(); });
+  window.addEventListener('ai:versus', (e) => { long = e.detail?.long || null; render(); });
   window.addEventListener('ai:focus', (e) => { ex = e.detail.exec; render(); });
 })();

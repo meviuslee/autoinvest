@@ -279,7 +279,7 @@
     if ('login' in data) { show('logout', data.login); show('pin-open', data.login); }
     const entering = screen !== 'app';
     if (entering) {
-      tab = 'home';
+      tab = TABS.find((t) => { try { return t === sessionStorage.getItem('tab'); } catch { return false; } }) || 'home';   // 새 버전으로 화면을 다시 열어도 보던 탭 그대로(앱을 껐다 켜면 홈)
       period = 'all';
       historyType = 'trades';
       setScreen('app');
@@ -388,21 +388,7 @@
         : `목표까지 ${((s.weekTarget - s.weekReturn) * 100).toFixed(2)}%p 남았어요.`;
     } else if (validWeek) description = '이번 주 들어 지금까지의 수익률이에요.';
     text('week-description', description);
-    const bm = s.benchmark;
-    text('bench-since', bm ? `${day(bm.since)}부터` : '');
-    if (!bm || ![bm.mine, bm.k200, bm.mix].every(finite)) {
-      $('bench-facts').replaceChildren();
-      text('bench-verdict', bm ? '기록을 쌓기 시작했어요. 다음 거래일부터 비교가 보여요.' : '장이 열린 날 기록이 쌓이면 비교가 보여요.');
-    } else {
-      $('bench-facts').replaceChildren(
-        fact('내 계좌', percent(bm.mine, true), bm.mine),
-        fact('KODEX 200만 샀다면', percent(bm.k200, true), bm.k200),
-        fact('한국·미국 반반 샀다면', percent(bm.mix, true), bm.mix)
-      );
-      const d1 = (bm.mine - bm.k200) * 100, d2 = (bm.mine - bm.mix) * 100;
-      const cmp = (x, end) => Math.abs(x) < 0.005 ? `차이가 없${end === '고' ? '고' : '어요'}` : `${Math.abs(x).toFixed(2)}%p ${x > 0 ? '높' : '낮'}${end}`;
-      text('bench-verdict', `${bm.days}거래일 동안 KODEX 200보다 ${cmp(d1, '고')}, 반반보다 ${cmp(d2, '아요')}.${bm.days < 60 ? ' 아직 기간이 짧아 운의 영향이 커요.' : ''}`);
-    }
+    window.dispatchEvent(new CustomEvent('ai:versus', { detail: s.versus || null }));   // versus.js가 그린다
     message('status-reason', s.status !== 'halted' ? s.statusReason : '');
     text('last-check', stamp(s.lastCheckAt));
     text('rebalance', s.nextRebalance ? day(s.nextRebalance) : '미정');
@@ -593,7 +579,7 @@
     if (!p) { box.replaceChildren(); return; }
     const pct = (v, d = 1) => percent(v, false, d);
     const head = node('div', `goal-level lv${p.level}`, GOAL_SAY[p.level]);
-    const lines = [node('p', 'muted small', `${goalText(p)}${p.period === 'year' ? '' : ` = 연 ${pct(p.annualTarget, 0)}`}${p.period === 'week' ? '' : ` · 주 ${pct(p.weekly, 2)}`}. 지금 주력 전략(백테스트)은 연 ${pct(p.base.annual)}, 최대 낙폭 ${pct(-p.base.mdd)}예요.`)];
+    const lines = [node('p', 'muted small', `${goalText(p)}${p.period === 'year' ? '' : ` = 연 ${pct(p.annualTarget, 0)}`}${p.period === 'week' ? '' : ` · 주 ${pct(p.weekly, 2)}`}. 지금 장타 전략(백테스트)은 연 ${pct(p.base.annual)}, 최대 낙폭 ${pct(-p.base.mdd)}예요.`)];
     const facts = node('dl', 'facts');
     if (p.feasible) {
       facts.append(
@@ -613,7 +599,7 @@
     if (p.enough) lines.push(node('p', 'muted small', '과거 평균대로면 지금 전략 그대로 닿는 목표예요(매 기간 보장은 아니에요).'));
     if (p.feasible && p.need.wipeout) lines.push(node('p', 'form-error', '이 위험이면 과거 최악의 한 주에 계좌가 0이 될 수 있어요.'));
     else if (p.overLimit) lines.push(node('p', 'form-error', `추정 낙폭이 손실 한도(${compactPercent(state.maxDrawdown)})를 넘어요. 목표에 닿기 전에 자동 운용이 멈출 수 있어요.`));
-    lines.push(node('p', 'fine', '주력 전략에 레버리지를 쓴다고 가정한 추정이에요. 앱이 목표에 맞춰 위험을 키우지는 않아요.'));
+    lines.push(node('p', 'fine', '장타 전략에 레버리지를 쓴다고 가정한 추정이에요. 앱이 목표에 맞춰 위험을 키우지는 않아요.'));
     const more = node('details', 'fx-more goal-more'); more.open = goalMore;
     more.addEventListener('toggle', () => { if (more.isConnected) goalMore = more.open; });
     const warn = lines.filter((l) => l.classList.contains('form-error'));   // 위험 경고는 접지 않는다
@@ -709,6 +695,7 @@
   function selectTab(next, scroll = true) {
     if (twoPane() && next === left) left = tab;
     tab = next;
+    try { sessionStorage.setItem('tab', next); } catch { /* 저장이 막힌 환경 */ }
     layout();
     if (scroll) {
       window.scrollTo(0, 0);

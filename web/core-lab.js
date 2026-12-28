@@ -1,4 +1,4 @@
-// 홈의 '주력 후보 비교' 카드. 폰이 매일 장 마감 뒤 다시 계산한 결과(/api/core-lab)를 보여 준다. 실제 주문과는 관계없다.
+// 홈의 '장타 후보 비교' 카드. 폰이 매일 장 마감 뒤 다시 계산한 결과(/api/core-lab)를 보여 준다. 실제 주문과는 관계없다.
 (() => {
   'use strict';
   const box = document.getElementById('cl-card');

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101419" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="모의투자 자동 운용: 주력 ETF · 단일종목 top5 · 직접 매매">
+  <meta name="description" content="모의투자 자동 운용: 장타 ETF · 단타 top5 · 직접 매매">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="투자마왕">
   <title>투자마왕</title>
@@ -24,6 +24,7 @@
   <script src="/chart.js" defer></script>
   <script src="/lab.js" defer></script>
   <script src="/gate.js" defer></script>
+  <script src="/versus.js" defer></script>
   <script src="/report.js" defer></script>
   <script src="/alerts.js" defer></script>
   <script src="/focus.js" defer></script>
@@ -120,7 +121,7 @@
       </article>
 
       <article class="card">
-        <div class="section-head"><h2 data-q="core">주력 자동 운용</h2><span class="tag" id="core-tag">ETF</span></div>
+        <div class="section-head"><h2 data-q="core">장타 자동 운용</h2><span class="tag" id="core-tag">ETF</span></div>
         <p id="status-reason" class="notice" hidden></p>
         <dl class="facts">
           <div><dt>마지막 점검</dt><dd id="last-check"></dd></div>
@@ -160,10 +161,9 @@
       </article>
 
       <article class="card">
-        <div class="section-head"><h2 data-q="bench">시장과 비교</h2><span id="bench-since" class="target"></span></div>
-        <dl id="bench-facts" class="facts"></dl>
+        <div class="section-head"><h2 data-q="bench">장타 · 단타 비교</h2><span id="bench-since" class="target"></span></div>
+        <div id="bench-facts"></div>
         <p id="bench-verdict" class="muted small"></p>
-        <p class="fine">내 계좌는 입출금을 뺀 계좌 전체(주력·top5·직접 매매·현금)의 수익률이에요. 비교 대상은 같은 날 사서 그대로 들고 있었을 때의 가격 변화예요(분배금 제외).</p>
       </article>
 
       <details class="card principles">
@@ -194,7 +194,7 @@
       </article>
 
       <article class="card" id="cl-card" hidden>
-        <div class="section-head"><h2 data-q="corelab">주력 후보 비교</h2><span class="tag">가상 · 매일 갱신</span></div>
+        <div class="section-head"><h2 data-q="corelab">장타 후보 비교</h2><span class="tag">가상 · 매일 갱신</span></div>
         <p id="cl-note" class="muted small"></p>
         <div class="cl-wrap"><table class="cl-table">
           <thead><tr><th>후보</th><th>연평균</th><th>1년</th><th>최대낙폭</th><th>샤프</th><th>실시간</th></tr></thead>
@@ -239,7 +239,7 @@
 
       <div data-pane="top5">
       <article class="card" id="fx-card" hidden>
-        <div class="section-head"><h2 data-q="top5">단일종목 top5</h2><span id="fx-face" class="da-face"></span></div>
+        <div class="section-head"><h2 data-q="top5">단타 top5</h2><span id="fx-face" class="da-face"></span></div>
         <p id="fx-live" class="live-line"></p>
         <p id="fx-hts" class="muted small" hidden></p>
         <div class="fx-stats" id="fx-sum"></div>
@@ -313,8 +313,8 @@
         <div class="section-head"><h2 data-q="ratio">비율 정하기</h2><span class="tag" id="al2-tag"></span></div>
         <div id="al2-pending" class="sleeve-ctl" hidden><p id="al2-pending-text"></p><button type="button" id="al2-undo" class="secondary">취소</button></div>
         <div class="mix-bar al-bar" aria-hidden="true"><i id="al2-b-core" class="mix-core"></i><i id="al2-b-top5" class="mix-top5"></i><i id="al2-b-direct" class="mix-direct"></i></div>
-        <div class="rt-row"><label for="al2-core">주력 ETF <b id="al2-t-core"></b></label><input id="al2-core" class="r-core" type="range" min="0" max="100" step="5"></div>
-        <div class="rt-row"><label for="al2-top5">단일종목 top5 <b id="al2-t-top5"></b></label><input id="al2-top5" class="r-top5" type="range" min="0" max="100" step="5"></div>
+        <div class="rt-row"><label for="al2-core">장타 · 미국 S&amp;P500 <b id="al2-t-core"></b></label><input id="al2-core" class="r-core" type="range" min="0" max="100" step="5"></div>
+        <div class="rt-row"><label for="al2-top5">단타 · top5 <b id="al2-t-top5"></b></label><input id="al2-top5" class="r-top5" type="range" min="0" max="100" step="5"></div>
         <div class="rt-row rest"><span><i class="mix-dot mix-direct"></i>직접 매매·현금 (나머지)</span><b id="al2-t-direct"></b></div>
         <table class="da-vs-table"><thead><tr><th>바꾸면</th><th>지금</th><th>바꾼 뒤</th><th>차이</th></tr></thead><tbody id="al2-rows"></tbody></table>
         <p id="al2-note" class="muted small"></p>
@@ -400,7 +400,7 @@
       </article>
       <article class="card">
         <div class="section-head">
-          <h2 data-q="backtest">주력 전략 과거 성적</h2>
+          <h2 data-q="backtest">장타 전략 과거 성적</h2>
           <button id="backtest-reload" type="button" class="text-button">다시 조회</button>
         </div>
         <div id="backtest-result" aria-live="polite"></div>
