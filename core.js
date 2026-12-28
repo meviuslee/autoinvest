@@ -510,14 +510,15 @@ __def("core-lab", function (module, exports, require, __dirname) {
 // 주력 후보 비교(매일 갱신). 장 마감 뒤 하루 한 번, 후보 ETF 일봉을 새로 받아
 //   1) 공통 기간 전체 백테스트(최근 자료까지 매일 다시 계산)
 //   2) 시작일부터 앞으로만 굴리는 가상 장부(실시간 검증)
-// 를 계산한다. 실제 주문은 하지 않는다. 규칙은 지금 주력과 같다: 국내 49.5% + 미국 49.5%, 주간 2%p 밴드.
+// 를 계산한다. 실제 주문은 하지 않는다. 비중만 다르고 매매 규칙은 지금 주력과 같다: 주간 2%p 밴드.
 // 비용: 수수료 0.015% + 미끄러짐 0.05%, 해외지수 ETF 매도 차익 15.4%. (research/us-core.js와 같은 금액 기반 모델)
 const M = require('./market');
 const { parseFchart } = require('./market-gate');
 
 const BOOKS = [
   { id: 'base', name: '이전 주력 반반 (S&P500 환헤지)', w: { '069500': 0.495, '143850': 0.495 } },
-  { id: 'now', name: '지금 주력 (국내20 · S&P500 환노출80)', w: { '069500': 0.198, '360750': 0.792 } },
+  { id: 'now', name: '이전 주력 (국내20 · S&P500 환노출80)', w: { '069500': 0.198, '360750': 0.792 } },
+  { id: 'us100', name: '지금 주력 (S&P500 환노출100)', w: { '360750': 0.99 } },
   { id: 'ndx', name: '나스닥100 (환노출)', w: { '069500': 0.495, '379810': 0.495 } },
   { id: 'spx', name: 'S&P500 (환노출)', w: { '069500': 0.495, '360750': 0.495 } },
   { id: 'top10', name: '미국테크 TOP10', w: { '069500': 0.495, '381170': 0.495 } },
@@ -1271,7 +1272,7 @@ class Engine {
     const v = (e) => e.nav ?? e.equity;
     const r = (c) => b.bm[c] / a.bm[c] - 1;
     const mix = (r('069500') + r('143850')) / 2, share = this.share ?? 1;
-    // 2026-12-23 주력 구성이 반반 → 국내20·미국80으로 바뀌어 "정책 그대로" 줄은 뺐다(반반은 비교 기준으로만)
+    // 주력 구성이 바뀌어(12-23 국내20·미국80, 12-28 미국 100) "정책 그대로" 줄은 뺐다(반반은 비교 기준으로만)
     return { since: a.date, to: b.date, days: h.length, mine: v(b) / v(a) - 1, k200: r('069500'), mix, share };
   }
 
@@ -4611,11 +4612,11 @@ module.exports = { writeJson, readJson };
 __def("strategy", function (module, exports, require, __dirname) {
 'use strict';
 // 투자 규칙. 백테스트와 모의투자가 똑같은 함수를 사용한다.
-// 2026-12-23 사용자 결정: 해외 중심 — 국내 20 · 미국 S&P500(환노출, 거래 많은 360750) 80, 현금 1%.
-// 143850(환헤지, 거래량 적음)은 비중 0으로 남겨 보유분을 팔고, 비교 기준 시세용으로 계속 받는다.
+// 2026-12-28 사용자 결정: 국내는 단타(top5)만 — 주력은 미국 S&P500(환노출, 거래 많은 360750) 99%, 현금 1%.
+// 069500(KODEX 200)·143850(환헤지)은 비중 0으로 남겨 보유분을 팔고, 비교 기준 시세용으로 계속 받는다.
 const ASSETS = [
-  { code: '069500', name: 'KODEX 200', base: 0.198, gainTax: false },
-  { code: '360750', name: 'TIGER 미국S&P500', base: 0.792, gainTax: true },
+  { code: '069500', name: 'KODEX 200', base: 0, gainTax: false },
+  { code: '360750', name: 'TIGER 미국S&P500', base: 0.99, gainTax: true },
   { code: '143850', name: 'TIGER 미국S&P500선물(H)', base: 0, gainTax: true },
 ];
 const WEEK_TARGET = 0.01;   // 백테스트 통계의 '주 1% 넘은 주' 기준(고정). 사용자의 목표는 state.goal
