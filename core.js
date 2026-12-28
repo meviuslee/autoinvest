@@ -4580,10 +4580,22 @@ class SectorLab {
       const b = await this.brief();
       if (b?.v === 1 && b.day && (!this.s.brief || b.day > this.s.brief.day)) {
         this.s.brief = b; this.save(this.s);
-        if (b.day === today) this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
+        if (b.day === today) this.#tell(b);
       }
       this.briefError = null;
     } catch (e) { this.briefError = e.message; }
+    if (inWin && this.s.brief?.day !== today) this.#missing(today, m, '모닝 브리프', '오늘 브리프가 아직 오지 않았어요. 단타 top5는 장 초반에 강한 종목으로 골라요.');
+  }
+  // 결과 알림은 폰 엔진이 한다(PC가 꺼져 있어도). 엔진은 08:45에 켜져서 처음 받은 것이 이미 재확인본일 때가 많다
+  #tell(b) {
+    if (!(b.rev > 1)) return this.notify('모닝 브리프', b.headline + (b.risks?.length ? ' · 조심: ' + b.risks[0] : ''));
+    const names = (b.changed || []).map((c) => b.pickNames?.[c] || c);
+    this.notify('8:30 재확인', (names.length ? `새로 들어온 종목: ${names.join('·')}. ` : '새로 들어온 종목은 없어요. ') + (b.changeNote || '') + (b.preMarket === 0 ? ' (장전 가격은 받지 못했어요)' : ''));
+  }
+  // 08:55가 넘어도 오지 않으면 하루 한 번 알린다
+  #missing(today, m, title, text) {
+    if (m < 8 * 60 + 55 || m > 9 * 60 + 8 || this.s.missDay === today) return;
+    this.s.missDay = today; this.save(this.s); this.notify(title, text);
   }
   // 08:30 재확인(같은 날 두 번째 브리프, rev 2)이 올라오면 바꾼다. 종목은 09:10에 정하므로 09:08까지만 본다
   async #recheck(t, today, m) {
@@ -4594,10 +4606,12 @@ class SectorLab {
       const b = await this.brief();
       if (b?.v !== 1 || b.day !== today || !(b.rev > (old.rev || 1))) return;
       this.s.brief = b; this.save(this.s);
-      const names = (b.changed || []).map((c) => b.pickNames?.[c] || c);
-      this.notify('8:30 재확인', (names.length ? `새로 들어온 종목: ${names.join('·')}. ` : '추천 5종목은 그대로예요. ') + (b.changeNote || ''));
+      this.#tell(b);
       this.briefError = null;
     } catch (e) { this.briefError = e.message; }
+    finally {   // 08:15 뒤에 만든 브리프는 재확인하지 않는다
+      if (this.s.brief === old && !(old.generatedAt && M.minuteKst(Date.parse(old.generatedAt)) >= 8 * 60 + 15)) this.#missing(today, m, '8:30 재확인', '재확인이 오지 않았어요. 새벽 추천을 그대로 써요.');
+    }
   }
   async tick() {
     await this.newsTick();

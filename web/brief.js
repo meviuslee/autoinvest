@@ -30,7 +30,7 @@
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     document.getElementById('mb-day').textContent = `${b.day.slice(5).replace('-', '.')}${b.day === today ? ' 오늘' : ' 지난 브리프'}`;
     const us = b.market?.usSession, hm = (t) => new Date(Date.parse(t) + 9 * 3600e3).toISOString().slice(11, 16);
-    note.textContent = `${us ? `미국장 ${us.date.slice(5).replace('-', '.')} 마감 기준 · ` : ''}기사 ${b.articles}건${b.bodies ? `(본문까지 ${b.bodies}건)` : ''}${b.stockItems ? `과 종목 소식 ${b.stockItems}건` : ''}을 AI가 정리했어요. 숫자는 시세 자료에서 직접 받았어요.`;
+    note.textContent = `${us ? `미국장 ${us.date.slice(5).replace('-', '.')} 마감 기준 · ` : ''}기사 ${b.articles}건${b.bodies ? `(본문까지 ${b.bodies}건)` : ''}${b.stockItems ? `과 종목 소식 ${b.stockItems}건` : ''}${b.filings ? `, 미국 공시 ${b.filings}건${b.filingsRead < b.filings ? `(원문은 ${b.filingsRead}건)` : ''}` : ''}을 AI가 정리했어요. 숫자는 시세 자료에서 직접 받았어요.`;
     window.PickWhy = { ...(b.pickWhy || {}), day: b.day.slice(5).replace('-', '.') };   // 종목 설명 시트에서 '고른 이유'로 보여 준다
     const sc = score;
     const scoreLine = el('p', 'fine', sc?.days ? `지금까지 업종 예측 ${sc.calls}번 중 ${sc.hits}번 맞았어요(${Math.round(sc.hitRate * 100)}%, ${sc.days}일). 꾸준히 50%를 넘어야 믿을 만해요.` : '업종 예측 성적은 장이 끝나면 매겨요.');
@@ -46,7 +46,7 @@
     }
     if (b.rev > 1 && b.first) {   // 08:30 재확인
       const gone = b.first.picks.filter((c) => !b.picks.includes(c)).length;
-      picks.prepend(el('p', 'mb-recheck', `${hm(b.generatedAt)} 재확인 · ${b.changeNote || (b.changed?.length ? `${b.changed.length}종목을 새로 넣었어요.` : gone ? `${gone}종목을 뺐어요.` : '추천은 새벽 그대로예요.')}`));
+      picks.prepend(el('p', 'mb-recheck', `${hm(b.generatedAt)} 재확인 · ${b.changeNote || (b.changed?.length ? `${b.changed.length}종목을 새로 넣었어요.` : gone ? `${gone}종목을 뺐어요.` : '추천은 새벽 그대로예요.')}${b.preMarket === 0 ? ' 장전 가격은 받지 못했어요.' : b.preMarket ? ` 장전 가격 ${b.preMarket}종목도 봤어요.` : ''}`));
     }
     const bias = Object.entries(b.koreaBias || {});
     const chips = el('p', 'mb-chips');
