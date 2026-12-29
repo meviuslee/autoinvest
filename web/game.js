@@ -103,7 +103,7 @@
     const sold = mine.filter((f) => f.side === 'sell' && Number.isFinite(f.pnl)), won = sold.reduce((a, f) => a + f.pnl, 0);
     return [
       ['모닝 브리프 받기', 'report', ...(b === undefined ? ['wait', '확인하는 중'] : b?.day === day ? ['done', `후보 ${b.picks?.length || 0}종목`] : m < 535 ? ['wait', '07:30쯤'] : ['skip', '오늘은 안 왔어요'])],
-      ['단타 top5 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 550 ? ['wait', '09:10~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
+      ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 550 ? ['wait', '09:10~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
       ['단타 정리하기', 'daytrade', ...(held ? ['now', x.halted ? `${held}종목 파는 중` : `${held}종목 보유 중 · 11:00까지`] : sold.length ? ['done', swon(won), tone(won)] : !UI.focus ? ['wait', '확인하는 중'] : off || stopped || m > 572 ? ['skip', '팔 종목이 없어요'] : ['wait', '11:00까지'])],
       ['매매 리포트 쓰기', 'report', ...(reports?.[0]?.day === day ? ['done', '다 썼어요'] : m < 960 ? ['wait', '16:00 뒤'] : ['now', '쓰는 중'])]
     ];
@@ -158,7 +158,7 @@
     const top = el('div', 'gm-stage tall'), rows = el('dl', 'facts'), medals = el('ul', 'gm-medals');
     top.append(face(el('span', 'gm-hero'), mood.mood, gear(), s.title), el('p', 'gm-tag', `Lv.${s.lv} ${s.title}`));
     for (const [k, v] of [['함께한 거래일', `${s.days}일`], ['다음 레벨까지', `거래일 ${PER - s.xp}일`], ['체력 (손실 한도까지 여유)', hpText(s.hp)], ['단타 전적', r.n ? `${r.win}승 ${r.lose}패` : '아직 없어요']]) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); rows.append(d); }
-    const list = [['👣', '첫 발걸음', '첫 거래 체결', traded], ['🎯', '첫 사냥', '단타 첫 +3% 익절', fills.some((f) => f.sleeve === 'top5' && f.kind === 'tp' && f.side === 'sell')], ['⚔️', '열 번 승리', '단타 10승', r.win >= 10], ['📜', '기록가', '매매 리포트 10개', (reports || []).length >= 10],
+    const list = [['👣', '첫 발걸음', '첫 거래 체결', traded], ['🎯', '첫 사냥', '단타 첫 익절', fills.some((f) => f.sleeve === 'top5' && f.kind === 'tp' && f.side === 'sell')], ['⚔️', '열 번 승리', '단타 10승', r.win >= 10], ['📜', '기록가', '매매 리포트 10개', (reports || []).length >= 10],
       ['🛡️', '버티는 자', '거래일 20일', s.days >= 20], ['👑', '최고점', '계좌가 가장 클 때만', atTop()], ['💎', '큰 상자', '장타 종목 보유', UI.held(state).some((h) => !h.role)], ['🏰', '최종 관문', '1월 22일 점검 도착', today() >= BOSS]];
     for (const [icon, name, how, got] of list) { const li = el('li', got ? 'got' : ''); li.append(el('i', '', icon), el('b', '', name), el('small', '', got ? how : `${how} · 잠김`)); medals.append(li); }
     const dress = el('button', 'secondary full', `옷장 열기 (${bag.own.length}/${Object.keys(ITEMS).length})`); dress.type = 'button'; dress.onclick = closet;
@@ -167,7 +167,7 @@
   $('gm-plate').addEventListener('click', profile);
 
   const PAGES = {
-    home: ['홈', '총 평가금액, 오늘의 작전'], report: ['리포트', '매매 리포트, 모닝 브리프', 'glasses', '오늘 있었던 일을 정리했어'], daytrade: ['매매', '단타 top5, 직접 매매, 비율', 'sword', '신호가 뜰 때만 나간다!'],
+    home: ['홈', '총 평가금액, 오늘의 작전'], report: ['리포트', '매매 리포트, 모닝 브리프', 'glasses', '오늘 있었던 일을 정리했어'], daytrade: ['매매', '단타, 직접 매매, 비율', 'sword', '신호가 뜰 때만 나간다!'],
     holdings: ['보유', '지금 들고 있는 종목', 'chest', '내 보물 상자야'], chart: ['차트', '보유 종목 시세, 내 자산', 'scope', '가진 종목만 지켜보는 중'], lab: ['비교', '투자법별 가상 성적', 'cap', '어떤 방법이 나은지 연구 중'],
     history: ['기록', '단타, 장타 거래 내역', 'scroll', '사고판 건 전부 적어 뒀어'], settings: ['설정', '목표, 알림, 손실 한도', 'helmet', '안전모부터 쓰고 고치자']
   };

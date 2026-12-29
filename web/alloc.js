@@ -18,8 +18,7 @@
       const now = val && T > 0 ? val[k] : v.cur[k] * T, d = to[k] * T - now, tr = el('tr');
       tr.append(el('td', '', v.names[k]), el('td', '', T > 0 ? `${p100(now / T)}%` : '—'), el('td', '', `${p100(to[k])}%`), el('td', '', Math.abs(d) < 5e3 ? '그대로' : man(d))); return tr;
     }));
-    const one = T * to.top5 / v.slots;
-    $('al2-note').textContent = to.top5 > 0 ? `top5는 종목당 약 ${num(one / 1e4)}만원씩 사요. 한 종목이 −2% 손절되면 계좌는 약 −${(to.top5 / v.slots * v.sl * 100).toFixed(2)}% 줄어요.` : 'top5 비율이 0%면 새로 사지 않아요.';
+    $('al2-note').textContent = to.top5 > 0 ? '단타 돈은 1위 종목부터 차례로 나눠 써요. 몇 종목에 얼마씩 쓸지는 아래 단타 규칙에서 정해요.' : '단타 비율이 0%면 새로 사지 않아요.';
     $('al2-go').disabled = !dirty || busy; $('al2-go').textContent = dirty ? '이 비율로 바꾸기' : '지금 비율이에요';
   }
   const slide = (k, other) => $('al2-' + k).addEventListener('input', (e) => { touched = true; const x = +e.target.value / 100, y = Math.min(to[other], Math.round((1 - x) * 20) / 20); to = { ...to, [k]: x, [other]: y }; to.direct = Math.max(0, Math.round((1 - to.core - to.top5) * 20) / 20); preview(); });
@@ -28,8 +27,8 @@
   $('al2-go').onclick = () => {
     const s = { ...to }, held = v.flat === false;
     UI.ask({ title: '비율을 바꿀까요?', action: '이 비율로 바꾸기', rows: KEYS.map((k) => [v.names[k], `${p100(v.cur[k])}% → ${p100(s[k])}%`]),
-      note: held ? 'top5가 종목을 들고 있어서, 모두 판 뒤에 바뀌어요. 그 전에는 취소할 수 있어요.' : '장타 ETF는 장중에 맞춰 사고팔고, top5는 다음에 살 때부터 새 금액으로 사요.',
-      run: async () => { await send(s); UI.toast(v.pending ? 'top5를 모두 판 뒤에 바뀌어요.' : '비율을 바꿨어요.'); } });
+      note: held ? '단타가 종목을 들고 있어서, 모두 판 뒤에 바뀌어요. 그 전에는 취소할 수 있어요.' : '장타 ETF는 장중에 맞춰 사고팔고, 단타는 다음에 살 때부터 새 금액으로 사요.',
+      run: async () => { await send(s); UI.toast(v.pending ? '단타를 모두 판 뒤에 바뀌어요.' : '비율을 바꿨어요.'); } });
   };
   $('al2-undo').onclick = async () => { $('al2-undo').disabled = true; try { await send({ ...v.cur }); UI.toast('비율 변경을 취소했어요.'); } catch (e) { UI.toast(e.message); } finally { $('al2-undo').disabled = false; } };
 
@@ -71,8 +70,9 @@
     box.hidden = $('ar-card').hidden = false;
     if (!touched) to = { ...(v.pending || v.cur) };
     $('al2-tag').textContent = `지금 ${text(v.cur)}`;
-    $('al2-pending').hidden = !v.pending; if (v.pending) $('al2-pending-text').textContent = `top5를 모두 팔면 ${text(v.pending)} 비율로 바뀌어요.`;
+    $('al2-pending').hidden = !v.pending; if (v.pending) $('al2-pending-text').textContent = `단타를 모두 팔면 ${text(v.pending)} 비율로 바뀌어요.`;
     preview(); result();
+    window.dispatchEvent(new CustomEvent('ai:alloc', { detail: v }));   // 단타 규칙 카드(rules.js)가 같이 쓴다
   }
   let nextAt = 0, loading = false;
   async function load() {

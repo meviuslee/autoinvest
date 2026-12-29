@@ -60,7 +60,7 @@
     }
     if (L || (r.v === 2 && T)) {
       const two = el('div', 'rp-two'), tile = (c, k, w, x) => { const d = el('div', c); d.append(el('span', '', k), el('strong', tone(w ?? x), Number.isFinite(w) ? swon(w) : pct(x)), el('span', '', Number.isFinite(w) ? pct(x) : '')); return d; };
-      two.append(tile('long', '장타 · S&P500', L?.won, L?.ret), tile('day', '단타 · top5', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
+      two.append(tile('long', '장타 · S&P500', L?.won, L?.ret), tile('day', '단타', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
       body.push(two);
     } else {   // 예전 형식의 리포트
       const stats = el('div', 'fx-stats rp-stats');
@@ -78,7 +78,7 @@
       const st = el('div', 'rp-three'); st.append(stat('승률', `${Math.round(c.win / c.n * 100)}%`), stat('평균 이익', pct(c.up), tone(c.up)), stat('평균 손실', pct(c.down), tone(c.down)));
       body.push(title('단타 누적 성적', `${c.days}거래일`), st, el('p', 'rp-tiny', `${c.n}번 중 ${c.win}번 이익 · 한 번에 평균 ${pct(c.avg)} · 수수료·세금 전${c.n < 100 ? ' · 아직 적어서 운이 커요' : ''}`));
     }
-    const notes = (r.notes || []).filter((n) => !/^계좌 .* vs |^모닝 브리프 업종 예측/.test(n) && !(r.v === 2 && /^단타 top5: /.test(n)));   // 위에서 이미 말한 것은 빼고
+    const notes = (r.notes || []).filter((n) => !/^계좌 .* vs |^모닝 브리프 업종 예측/.test(n) && !(r.v === 2 && /^단타( top5)?: /.test(n)));   // 위에서 이미 말한 것은 빼고
     if (notes.length) { const ul = el('ul', 'rp-notes'); notes.forEach((n) => ul.append(el('li', '', n))); body.push(ul); }
     const facts = el('dl', 'facts rp-facts');
     facts.append(fact('누적 수익률', pct(a.total), tone(a.total)), fact('평가금액', won(a.equity)), fact('현금', won(a.cash)));
@@ -106,7 +106,7 @@
     if (r.side) section('ETF 단타 (2026-12-28에 끝냄)', [pct(r.side.ret), `체결 ${r.side.fills.length}건`], tone(r.side.ret), r.side.fills.map((f) => fill(f, NAMES[f.code] || f.code)), '이날은 거래가 없었어요.');
     if (r.top5) {
       const t = r.top5;
-      section('단타 top5', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
+      section('단타', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
         const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
         const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
         return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt, p.code, p.name);

@@ -39,7 +39,7 @@
     const sum = el('p', 'mb-sum' + (open ? '' : ' clamp'), b.summary);
     const picks = el('div', 'mb-picks');
     if (b.picks?.length) {
-      picks.append(el('h3', '', `${b.day === today ? '오늘의' : '지난'} 후보 ${b.picks.length}종목`), el('p', 'fine', '단타 top5에 쓰여요. 09:10~09:30에 오르는 종목만 사요. 종목을 누르면 호재와 수급을 볼 수 있어요.'));
+      picks.append(el('h3', '', `${b.day === today ? '오늘의' : '지난'} 후보 ${b.picks.length}종목`), el('p', 'fine', '단타에 쓰여요. 09:10~09:30에 위에서부터 돈을 많이 두고, 오르는 종목만 사요. 종목을 누르면 호재와 수급을 볼 수 있어요.'));
       const ol = el('ol');
       for (const c of b.picks) { const li = el('li', 'tappable'); li.dataset.code = c; li.dataset.name = b.pickNames?.[c] || ''; li.append(el('strong', '', b.pickNames?.[c] || c), el('span', '', b.pickWhy?.[c] || '')); const g = b.pickInfo?.[c]?.good?.[0]; if (g) li.append(el('small', 'mb-good', `호재 · ${g.title}`)); ol.append(li); }
       picks.append(ol);

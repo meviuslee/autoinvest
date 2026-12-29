@@ -23,7 +23,7 @@
       near(g1) ? '거의 같아요' : `내 계좌가 약 ${UI.won(Math.abs(v.gap))} ${v.gap > 0 ? '더 벌었어요' : '덜 벌었어요'}`, v.gap > 0));
     if (v.top5 != null) {
       const g2 = v.top5 - v.k200;
-      out.push(block('2. 종목을 잘 골랐을까?', [['단타 top5', v.top5, pct(v.top5), 'day'], ['KODEX 200', v.k200, pct(v.k200), 'base']], near(g2) ? '국내 시장과 거의 같아요' : `국내 시장보다 ${p(g2)} ${g2 > 0 ? '앞섰어요' : '뒤졌어요'}`, g2 > 0));
+      out.push(block('2. 종목을 잘 골랐을까?', [['단타', v.top5, pct(v.top5), 'day'], ['KODEX 200', v.k200, pct(v.k200), 'base']], near(g2) ? '국내 시장과 거의 같아요' : `국내 시장보다 ${p(g2)} ${g2 > 0 ? '앞섰어요' : '뒤졌어요'}`, g2 > 0));
       out.push(block('3. 그 돈을 장타에 넣었다면?', [['단타 손익', v.won, swon(v.won), 'day'], ['장타였다면', v.alt, swon(v.alt), 'long']], '', false));
     }
     box.replaceChildren(...out);

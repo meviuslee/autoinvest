@@ -58,7 +58,7 @@ window.PRODUCTS = {
     const rows = p ? [['어떤 상품', p.what], ['주의할 점', p.risk], ['세금', p.tax], ['이 앱에서', p.role]] : ETF.test(name || '') ? [['어떤 상품', '국내 상장 ETF예요. 이 종목의 자세한 설명은 아직 준비 중이에요.']]
       : [...(window.PickWhy?.[code] ? [[`모닝 브리프가 고른 이유 (${window.PickWhy.day})`, window.PickWhy[code]]] : []),
         ['세금', '팔 때 증권거래세가 붙어요. 소액주주는 장내 매매 차익에 양도세가 없어요(배당은 15.4%).'],
-        ...(!(window.Sleeves?.[code] || UI.focus?.book?.names?.[code] || window.PickWhy?.[code]) ? [] : [['이 앱에서', window.Sleeves?.[code] === 'direct' ? '내가 직접 산 종목이에요. 자동 매매가 팔지 않아요.' : '단타 top5가 오전에만 짧게 사고파는 종목이에요.']])];
+        ...(!(window.Sleeves?.[code] || UI.focus?.book?.names?.[code] || window.PickWhy?.[code]) ? [] : [['이 앱에서', window.Sleeves?.[code] === 'direct' ? '내가 직접 산 종목이에요. 자동 매매가 팔지 않아요.' : '단타가 오전에만 짧게 사고파는 종목이에요.']])];
     sheet.innerHTML = `<div class="pi-card"><div class="pi-head"><div><strong>${esc(p?.name || name || code)}</strong><span>${esc(code)}</span></div><button type="button" class="pi-close" aria-label="닫기">✕</button></div>`
       + (stock ? '<div class="co-box"><p class="co-empty">이 회사 소식을 불러오는 중이에요…</p></div>' : '')
       + rows.map(([k, v]) => `<p class="pi-line"><b>${esc(k)}</b>${esc(v)}</p>`).join('')

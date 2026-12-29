@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101419" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="모의투자 자동 운용: 장타 ETF · 단타 top5 · 직접 매매">
+  <meta name="description" content="모의투자 자동 운용: 장타 ETF · 단타 · 직접 매매">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="투자마왕">
   <title>투자마왕</title>
@@ -31,6 +31,7 @@
   <script src="/focus.js" defer></script>
   <script src="/trade.js" defer></script>
   <script src="/alloc.js" defer></script>
+  <script src="/rules.js" defer></script>
   <script src="/mix.js" defer></script>
   <script src="/core-lab.js" defer></script>
   <script src="/sectors.js" defer></script>
@@ -93,6 +94,16 @@
     <div id="global-alert" class="notice warning" role="alert" hidden></div>
 
     <section id="home" class="panel" aria-label="홈">
+      <article class="card start-card" id="start-card" hidden>
+        <div class="section-head"><h2>시작하기</h2><span class="paper">모의투자</span></div>
+        <p id="start-note" class="muted small"></p>
+        <ol class="start-steps">
+          <li><b>비율</b>장타와 단타에 돈을 얼마나 둘지 정해요.</li>
+          <li><b>단타 규칙</b>몇 종목을 살지, 언제 팔지 정해요. 그대로 둬도 돼요.</li>
+          <li><b>시작</b>누르면 다음 장중부터 알아서 사고팔아요. 언제든 멈출 수 있어요.</li>
+        </ol>
+        <div class="two-btn"><button type="button" class="secondary" data-view="ratio">비율·규칙 보기</button><button type="button" class="primary" id="start-go">자동 운용 시작</button></div>
+      </article>
       <article class="card hero">
         <div class="section-head">
           <h1>총 평가금액</h1>
@@ -194,7 +205,7 @@
           <li><strong>앱이 정하는 건 수익이 아니라 위험의 크기다.</strong> 목표는 "얼마까지 빠져도 버티나"로 바꿔 본다.</li>
           <li><strong>확실한 초과수익은 세금과 비용에서 나온다.</strong> 실전은 절세 계좌(ISA·연금)부터.</li>
           <li><strong>흔들리는 순간은 규칙이 대신한다.</strong> 비중은 주 1회 점검하고, 손실 한도를 넘으면 멈춰요.</li>
-          <li><strong>새 아이디어는 증명될 때까지 모의로만.</strong> top5는 모의계좌 실험이고, 실전은 2027-01-22 점검에서 성적이 검증된 것만 옮긴다.</li>
+          <li><strong>새 아이디어는 증명될 때까지 모의로만.</strong> 단타는 모의계좌 실험이고, 실전은 2027-01-22 점검에서 성적이 검증된 것만 옮긴다.</li>
         </ol>
       </details>
     </section>
@@ -252,15 +263,15 @@
 
     <section id="daytrade" class="panel" aria-label="매매" hidden>
       <div class="dt-views" role="tablist" aria-label="매매 화면">
-        <button type="button" class="dt-view" role="tab" data-view="top5"><span>top5</span><small>자동 · 오전만</small></button>
+        <button type="button" class="dt-view" role="tab" data-view="top5"><span>단타</span><small>자동 · 오전만</small></button>
         <button type="button" class="dt-view" role="tab" data-view="direct"><span>직접 매매</span><small>내가 사고팔기</small></button>
-        <button type="button" class="dt-view" role="tab" data-view="ratio"><span>비율</span><small>정하고 비교하기</small></button>
+        <button type="button" class="dt-view" role="tab" data-view="ratio"><span>비율·규칙</span><small>내가 정하기</small></button>
       </div>
       <p id="no-phone" class="notice" hidden>매매는 폰 앱에서만 할 수 있어요.</p>
 
       <div data-pane="top5">
       <article class="card" id="fx-card" hidden>
-        <div class="section-head"><h2 data-q="top5">단타 top5</h2><span id="fx-face" class="da-face"></span></div>
+        <div class="section-head"><h2 data-q="top5">단타</h2><span id="fx-face" class="da-face"></span></div>
         <p id="fx-live" class="live-line"></p>
         <p id="fx-hts" class="muted small" hidden></p>
         <div class="fx-stats" id="fx-sum"></div>
@@ -275,14 +286,12 @@
         </div>
         <details class="fx-more">
           <summary>매매 규칙</summary>
-          <ul class="fx-rules">
-            <li><b>08:50 전</b>모닝 브리프가 간밤 미국장과 뉴스로 후보 5개를 골라 이유와 함께 보여 줘요.</li>
-            <li><b>09:10</b>그 후보로 5종목을 정해요. 모자라면 장 초반에 오르는 종목(시총 1조 이상, +1~10%)으로 채워요.</li>
-            <li><b>09:10~09:30</b>시가와 평균가 위에서 오르는 종목만 사요. 한투 가격이 들어오는 순간마다 확인해요.</li>
-            <li><b>+3% 익절</b>사자마자 +3% 매도 주문을 한투에 걸어 둬요.</li>
-            <li><b>−2% 손절</b>실제로 산 가격에서 2% 내리면 걸어 둔 주문을 취소하고 바로 팔아요.</li>
-            <li><b>11:00</b>남은 종목을 모두 팔아요.</li>
-          </ul>
+          <ul class="fx-rules" id="fx-rules"></ul>
+          <button type="button" class="secondary full" data-view="ratio">규칙 바꾸기</button>
+        </details>
+        <details class="fx-more">
+          <summary>순위별 성적</summary>
+          <div id="fx-ranks"></div>
         </details>
         <details class="fx-more">
           <summary>신호와 실제 체결의 차이</summary>
@@ -336,11 +345,24 @@
         <div id="al2-pending" class="sleeve-ctl" hidden><p id="al2-pending-text"></p><button type="button" id="al2-undo" class="secondary">취소</button></div>
         <div class="mix-bar al-bar" aria-hidden="true"><i id="al2-b-core" class="mix-core"></i><i id="al2-b-top5" class="mix-top5"></i><i id="al2-b-direct" class="mix-direct"></i></div>
         <div class="rt-row"><label for="al2-core">장타 · 미국 S&amp;P500 <b id="al2-t-core"></b></label><input id="al2-core" class="r-core" type="range" min="0" max="100" step="5"></div>
-        <div class="rt-row"><label for="al2-top5">단타 · top5 <b id="al2-t-top5"></b></label><input id="al2-top5" class="r-top5" type="range" min="0" max="100" step="5"></div>
+        <div class="rt-row"><label for="al2-top5">단타 <b id="al2-t-top5"></b></label><input id="al2-top5" class="r-top5" type="range" min="0" max="100" step="5"></div>
         <div class="rt-row rest"><span><i class="mix-dot mix-direct"></i>직접 매매·현금 (나머지)</span><b id="al2-t-direct"></b></div>
         <table class="da-vs-table"><thead><tr><th>바꾸면</th><th>지금</th><th>바꾼 뒤</th><th>차이</th></tr></thead><tbody id="al2-rows"></tbody></table>
         <p id="al2-note" class="muted small"></p>
         <button type="button" id="al2-go" class="primary full"></button>
+      </article>
+      <article class="card" id="dr-card" hidden>
+        <div class="section-head"><h2 data-q="rules">단타 규칙</h2><button type="button" id="dr-def" class="text-button" hidden>기본값으로</button></div>
+        <p class="dr-label" id="dr-shape-label">돈을 어떻게 나눌까요</p>
+        <div class="segments dr-shape" id="dr-shape" role="group" aria-labelledby="dr-shape-label"></div>
+        <div id="dr-steps"></div>
+        <p class="dr-label">이렇게 사요</p>
+        <ol id="dr-bars" class="dr-bars"></ol>
+        <p id="dr-note" class="da-why"></p>
+        <p id="dr-when" class="muted small"></p>
+        <button type="button" id="dr-go" class="primary full"></button>
+        <details class="fx-more" id="dr-hist" hidden><summary>바꾼 기록</summary><ul class="al-hist"></ul></details>
+        <p class="fine">사는 시간(09:10~09:30, 오르는 종목만)과 11:00 정리, 단타 몫이 15% 줄면 멈추는 안전장치는 바꿀 수 없어요.</p>
       </article>
       <article class="card" id="ar-card" hidden>
         <div class="section-head"><h2 data-q="change">바꾼 결과</h2></div>

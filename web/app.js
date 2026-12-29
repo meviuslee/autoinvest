@@ -399,7 +399,9 @@
     $('dd-fill').className = used >= 0.75 ? 'danger' : used >= 0.5 ? 'warn' : '';
     const room = (s.maxDrawdown + s.drawdown) * 100;
     text('dd-room', finite(room) && s.maxDrawdown > 0 ? (room >= 0 ? `손실 한도까지 ${room.toFixed(2)}%p 남았어요.` : `손실 한도를 ${(-room).toFixed(2)}%p 넘었어요.`) : '');
-    text('toggle-run', s.status === 'running' ? '운용 일시정지' : '자동 운용 재개');
+    $('start-card').hidden = !s.fresh;
+    if (s.fresh) text('start-note', `${s.broker || '계좌'}에 연결됐어요. 아직은 아무것도 사지 않아요.${s.brokerInfo?.virtual ? ' 가격은 KB증권에서 받고, 사고파는 건 앱 안에서 계산해요. KB 계좌로는 주문이 나가지 않아요.' : ''}`);
+    text('toggle-run', s.status === 'running' ? '운용 일시정지' : s.fresh ? '자동 운용 시작' : '자동 운용 재개');
     text('control-help', s.status === 'running'
       ? '일시정지하면 보유 종목은 유지하고 새 주문을 멈춰요.'
       : '운용을 재개하려면 PIN 확인이 필요해요.');
@@ -563,7 +565,7 @@
   }
   // 새 체결이 생겼는지. 나눠 체결되면 앞에 있던 줄의 수량과 손익도 바뀌므로 최근 것을 모두 본다
   const fillsKey = () => { const x = UI.focus?.exec; return [...list(x?.fills), ...list(x?.direct?.fills)].map(f => `${f.day}-${f.id}-${f.qty}-${f.pnl}`).join(); };
-  const FILL_KIND = { tp: '+3% 익절', buy: '상승 신호에 매수', manual: '내가 낸 주문' }, FILL_WHY = { 손절: '−2% 손절', 시간: '11:00 정리', 멈춤: '멈춰서 매도', '남은 주식 정리': '남은 주식 정리', '전량 매도': '전량 매도', 긴급정지: '긴급정지로 매도' };
+  const FILL_KIND = { tp: '익절', buy: '상승 신호에 매수', manual: '내가 낸 주문' }, FILL_WHY = { 손절: '손절', 시간: '11:00 정리', 멈춤: '멈춰서 매도', '남은 주식 정리': '남은 주식 정리', '전량 매도': '전량 매도', 긴급정지: '긴급정지로 매도' };
   function historyRows() {
     const seen = new Set();
     const short = dayFills.filter(f => f.qty > 0).map(f => { seen.add(`${f.day}-${f.id}`); return { ...f, sleeve: f.sleeve || 'top5', reason: FILL_KIND[f.kind] || FILL_WHY[f.why] || f.why || '' }; });
@@ -964,6 +966,7 @@
     openDialog('settings', value / 100);
   });
   $('toggle-run').addEventListener('click', () => openDialog(state.status === 'running' ? 'pause' : 'resume'));
+  $('start-go').addEventListener('click', () => openDialog('resume'));
   $('emergency').addEventListener('click', () => openDialog('emergency'));
   $('logout').addEventListener('click', () => openDialog('logout'));
   const pinFields = ['pin-now', 'pin-next', 'pin-again'];

@@ -13,6 +13,7 @@
 .fx-name { font-size: 1rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-r { font-size: 1rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .fx-from { color: var(--muted); font-size: .8rem; }
+.fx-rank { display: inline-block; min-width: 1.5em; margin-right: 6px; padding: 1px 5px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
 .fx-state { font-size: .8rem; text-align: right; white-space: nowrap; }
 .fx-alt { grid-column: 1 / -1; margin-top: 3px; padding: 5px 9px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: .78rem; }
 .fx-now { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
@@ -22,8 +23,8 @@
 .fx-more summary::-webkit-details-marker { display: none; }
 
 .fx-rules { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 8px; }
-.fx-rules li { display: grid; grid-template-columns: 6.2em 1fr; gap: 8px; font-size: .86rem; line-height: 1.5; }
-.fx-rules b { font-weight: 800; color: var(--accent); }
+.fx-rules li { display: grid; grid-template-columns: 7em 1fr; gap: 8px; font-size: .86rem; line-height: 1.5; }
+.fx-rules b { white-space: nowrap; font-weight: 800; color: var(--accent); }
 #fx-past .da-vs-table td.fx-td-basis { font-size: .82rem; color: var(--muted); }
 
 /* 단타 탭 하위 탭 (12/25) */
@@ -101,3 +102,15 @@
 
 #fx-slip td { padding-left: 8px; } #fx-slip td:first-child { padding-left: 0; } .fx-sub { display: block; color: var(--muted); font-size: .78rem; white-space: nowrap; }
 #fx-slip td:not(:first-child) { white-space: nowrap; } #fx-slip td:first-child { word-break: keep-all; }
+
+/* 단타 규칙 */
+.dr-label { margin: 14px 0 6px; font-weight: 700; }
+.dr-shape { display: grid; grid-template-columns: repeat(3, 1fr); } .dr-shape button { min-height: 44px; }
+.dr-step { display: grid; grid-template-columns: 1fr 44px 74px 44px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dr-step button { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 1.2rem; font-weight: 700; } .dr-step button:disabled { opacity: .35; }
+.dr-step output { text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dr-bars { margin: 0 0 8px; padding: 0; list-style: none; } .dr-bars li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; padding: 3px 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.dr-bars li:first-child { font-weight: 800; } .dr-bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .dr-bar i { display: block; height: 100%; border-radius: 5px; background: var(--accent); } .dr-won { min-width: 62px; text-align: right; }
+#dr-card .da-why { margin: 10px 0 6px; }
+.start-steps { margin: 12px 0; padding-left: 1.3em; } .start-steps li { margin: 8px 0; } .start-steps b { display: block; }
+@media (max-width: 380px) { .fx-from, .fx-state { grid-column: 1 / -1; text-align: left; } }   /* 접는 폰 바깥 화면: 이름이 잘리지 않게 한 줄씩 */

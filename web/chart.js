@@ -1145,7 +1145,7 @@
 
   // 들고 있는 종목이 바뀌면 위쪽 버튼과 비교 대상을 다시 만든다
   function syncHeld() {
-    const rows = (state ? UI.held(state) : []).filter((item, i, all) => all.findIndex(other => other.code === item.code) === i), tag = { top5: '단타 top5', direct: '직접 매매', '': '장타' };
+    const rows = (state ? UI.held(state) : []).filter((item, i, all) => all.findIndex(other => other.code === item.code) === i), tag = { top5: '단타', direct: '직접 매매', '': '장타' };
     const next = rows.map(item => [item.code, item.name, tag[item.role]]);
     if (JSON.stringify(next) === JSON.stringify(instruments)) return;
     instruments = next;

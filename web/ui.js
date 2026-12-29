@@ -122,7 +122,8 @@
 
   // 시세가 어디서 온 것인지 한 줄로
   const clock = (iso) => (iso ? String(iso).slice(11, 19) : '');
-  const source = (q) => (q ? `${q.src === 'live' ? '한투 실시간' : '한투 조회'} · ${clock(q.at)}` : '한투 가격을 기다리는 중');
+  const brk = () => UI.focus?.live?.broker?.short || '한투';
+  const source = (q) => (q ? `${brk()} ${q.src === 'live' ? '실시간' : '조회'} · ${clock(q.at)}` : '증권사 가격을 기다리는 중');
 
   // /api/focus는 여기서만 읽어 여러 카드가 같이 쓴다. 매매 탭을 보는 장중에는 1초, 아니면 30초마다
   let busy = false, nextAt = 0, down = false;   // down: 누르는 중에 화면을 새로 그리면 버튼이 안 눌린다
@@ -162,7 +163,7 @@
     }
     return out;
   }
-  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, pull, view, focus: null, now: 'top5' };
+  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, brk, pull, view, focus: null, now: 'top5' };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(b.dataset.view, !b.classList.contains('dt-view')); });
   document.addEventListener('DOMContentLoaded', () => { let v; try { v = localStorage.getItem('dt-view'); } catch { /* 저장이 막힌 환경 */ } view(v); pull(); });
 })();
