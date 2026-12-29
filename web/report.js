@@ -34,7 +34,7 @@
     const b = el('button', slot.can ? 'primary rp-make' : 'secondary rp-make', busy ? '쓰는 중이에요' : slot.text); b.type = 'button'; b.disabled = !slot.can || busy;
     b.onclick = async () => {
       busy = true; render(); let x = null;
-      try { x = await UI.call('/api/reports', {}); } catch (e) { UI.toast(e.message); }
+      try { x = await UI.call('/api/reports', {}, 40e3); } catch (e) { UI.toast(e.message); }
       busy = false; if (x) { take(x); UI.toast('단타 리포트를 썼어요.'); } else load();
     };
     return [b];
@@ -78,6 +78,9 @@
       const two = el('div', 'rp-two'), tile = (c, k, w, x) => { const d = el('div', c); d.append(el('span', '', k), el('strong', tone(w ?? x), Number.isFinite(w) ? swon(w) : pct(x)), el('span', '', Number.isFinite(w) ? pct(x) : '')); return d; };
       two.append(tile('long', '장타 · S&P500', L?.won, L?.ret), tile('day', '단타', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
       body.push(two);
+      // 수수료·세금은 위 금액과 %에서 빼지 않고 따로 적는다(2026-12-29 전 리포트는 이미 뺀 값이라 줄이 없다)
+      const costs = [['단타', T], ['직접 매매', D]].filter(([, x]) => x?.fee > 0);
+      if (costs.length) { const dl = el('dl', 'facts rp-fee'); for (const [k, x] of costs) dl.append(fact(`${k} 수수료·세금(따로)`, won(x.fee)), fact(`${k}에서 빼면`, Number.isFinite(x.won) ? swon(x.won - x.fee) : '—', tone(x.won - x.fee))); body.push(dl); }
     } else {   // 예전 형식의 리포트
       const stats = el('div', 'fx-stats rp-stats');
       stats.append(stat('내 계좌 하루', pct(a.today), tone(a.today)), stat('KODEX 200', pct(a.k200), tone(a.k200)), stat('미국 S&P500', pct(a.sp), tone(a.sp)));
@@ -89,6 +92,19 @@
       for (const w of r.why) { const li = el('li', '', w.text); if (Number.isFinite(w.won)) li.append(' ', el('b', tone(w.won), swon(w.won)), '.'); ul.append(li); }
       body.push(title('왜 이런 결과가 나왔나', '기록으로 자동 작성'), ul);
     }
+    // 익절·손절 돌아보기: 하루치는 설명만
+    const looked = (T?.picks || []).filter((p) => p.line);
+    if (looked.length) {
+      const ul = el('ul', 'rp-rows rp-look');
+      for (const p of looked) { const li = el('li', 'tappable'), s = p.study; li.dataset.code = p.code; li.dataset.name = p.name; li.append(el('span', 'rp-l', `${p.name} · ${p.state}`), el('strong', 'rp-r ' + tone(p.r), pct(p.r)), el('span', 'rp-s', `${p.line}${r.part === 1 || !s.nowT ? '' : ` ${s.nowT.slice(0, 2)}:${s.nowT.slice(2)}에는 판 가격보다 ${pct(s.now)}.`}`)); ul.append(li); }
+      body.push(title('익절·손절 돌아보기', '1분봉 기준'), ul);
+    }
+    const cp = r.compare;
+    if (cp?.alts) {
+      const tb = el('table', 'rp-cmp'), tr = (a, h) => { const x = el('tr'); a.forEach((v, i) => x.append(el(h || !i ? 'th' : 'td', '', v))); return x; }, pc = (v) => `${+(v * 100).toFixed(1)}%`;
+      tb.append(tr(['익절 / 손절', '승률', '평균'], true), ...[['지금 규칙', cp.now], ...cp.alts.map((x) => [`+${pc(x.tp)} / −${pc(x.sl)}`, x])].map(([k, x]) => tr([k, `${Math.round(x.win / x.n * 100)}%`, pct(x.avg)])));
+      body.push(title('다른 기준이었다면', `${cp.days}거래일 · ${cp.now.n}번`), tb, el('p', 'rp-tiny', `같은 종목을 1분봉으로 다시 돌려 본 값이라 실제 체결과 조금 달라요. 한 번 사고팔 때 수수료·세금이 약 0.23%라 평균이 이보다 커야 남아요.${cp.stops.n ? ` 손절한 ${cp.stops.n}번 중 ${cp.stops.back}번은 11시 전에 산 가격으로 돌아왔어요.` : ''}`));
+    } else if (cp && looked.length) body.push(el('p', 'rp-tiny', `다른 익절·손절과의 비교는 ${cp.need}거래일이 쌓이면 보여 드려요(지금 ${cp.days}일째). 하루 결과로 규칙을 바꾸면 운에 끌려다녀요.`));
     const c = r.record;
     if (c?.n) {
       const st = el('div', 'rp-three'); st.append(stat('승률', `${Math.round(c.win / c.n * 100)}%`), stat('평균 이익', pct(c.up), tone(c.up)), stat('평균 손실', pct(c.down), tone(c.down)));
@@ -125,8 +141,7 @@
       section('단타', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
         const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
         const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
-        const after = Number.isFinite(p.after) ? `판 뒤 ${r.at.slice(11, 16)}까지 ${pct(p.after)}` : '';
-        return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt || after, p.code, p.name);
+        return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt, p.code, p.name);
       }), t.note || '오늘 고른 종목이 없어요.', t.basis ? `고른 방식: ${t.basis}` : '');
     }
     if (r.direct) {

@@ -117,3 +117,8 @@
 .notice.warning.soft { background: var(--soft); color: var(--muted); border-color: transparent; }   /* 잠깐 늦은 것: 놀라지 않게 */
 .rp-make { width: 100%; min-height: 48px; margin: 4px 0 8px; }
 .rp-part { margin-bottom: 14px; }
+.rp-fee { margin: 10px 0 0; font-size: .86rem; }
+.rp-cmp { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.rp-cmp th, .rp-cmp td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 600; }
+.rp-cmp th:first-child { text-align: left; }
+.rp-cmp tr:first-child th { color: var(--muted); font-size: .8rem; }
