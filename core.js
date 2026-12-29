@@ -764,7 +764,7 @@ class Desk {
   }
   // 지금 쓸 수 있는 돈: 몫 현금·실제 예수금·계좌의 비율(방금 바꾼 비율도 바로) 중 가장 작은 것
   free(k) { return Math.max(0, this.#room(k)); }
-  #room(k) { return Math.min(this.s.sleeves[k].cash || 0, this.bal?.cash ?? Infinity, (this.total ?? Infinity) * (this.shares[k] || 0) - this.held(k)) - this.reserved(k); }
+  #room(k) { const other = k === 'top5' ? 'direct' : 'top5'; return Math.min(this.s.sleeves[k].cash || 0, (this.bal?.cash ?? Infinity) - this.reserved(other), (this.total ?? Infinity) * (this.shares[k] || 0) - this.held(k)) - this.reserved(k); }
 
   // ---- 체결 장부 ----
   // 통보로 센 수량(n)과 조회한 수량(r) 중 확실한 쪽. 통보가 끝난 지 20초가 지났으면 조회가 기준이다
@@ -918,7 +918,7 @@ class Desk {
       (s.miss ||= {})[c] ||= now;
       if (now - s.miss[c] < MISMATCH_MS || !quiet(c)) continue;
       let cut = mine - real;
-      for (const k of ['top5', 'direct']) { const p = s.sleeves[k].pos[c], q = Math.min(cut, p?.qty || 0); if (!q) continue; const px = have[c]?.price || p.cost / p.qty; s.sleeves[k].cash += q * px * (1 - FEE - TAX); p.cost -= p.cost / p.qty * q; p.qty -= q; cut -= q; if (!p.qty) delete s.sleeves[k].pos[c]; }
+      for (const k of ['top5', 'direct']) { const p = s.sleeves[k].pos[c], q = Math.min(cut, p?.qty || 0); if (!q) continue; const px = have[c]?.price || p.cost / p.qty; s.sleeves[k].cash += q * px * (1 - FEE - TAX); this.#addFee(s.sleeves[k], s.day, 'sell', q * px); p.cost -= p.cost / p.qty * q; p.qty -= q; cut -= q; if (!p.qty) delete s.sleeves[k].pos[c]; }
       delete s.miss[c]; s.rebase = true;
       this.notify('주문 장부를 잔고에 맞췄어요', `${this.names(c) || c}: 앱 기록보다 계좌에 ${mine - real}주 적어서 계좌 기준으로 고쳤어요.`);
       if (!this.qty('top5', c)) this.follow?.filled?.(c, { done: true });
@@ -1062,11 +1062,11 @@ class Desk {
       if (!this.noticeOn()) this.nextSync = 0;
     } catch (e) { if (!e.definite) throw e; this.error = `단타 매수 거절: ${e.message}`; this.buyFail[k] = { n: no.n + 1, at: this.now() + 4000 }; this.#later(code, 4100); }
   }
-  // 나보다 앞 순위인데 아직 주문하지 않은 종목 몫
+  // 나보다 앞 순위인데 아직 못 산 종목 몫(안 채워져 취소한 주문은 다시 낼 수 있으니 계속 남겨 둔다)
   #ahead(code, V) {
     const { plan, codes = [], pos = {} } = this.follow.s || {}, i = codes.indexOf(code);
     if (!plan || i < 1) return 0;
-    const sent = (c) => Object.values(this.s.orders).some((o) => o.sleeve === 'top5' && o.code === c) || this.s.intents.some((x) => x.sleeve === 'top5' && x.code === c);
+    const sent = (c) => Object.values(this.s.orders).some((o) => o.sleeve === 'top5' && o.code === c && (o.open || o.filled)) || this.s.intents.some((x) => x.sleeve === 'top5' && x.code === c);
     return codes.slice(0, i).reduce((a, c) => a + (pos[c]?.exit || sent(c) ? 0 : V * (plan.w[c] || 0)), 0);
   }
   // 파는 주문. 거절되면 잔고·주문을 새로 읽고(이미 팔렸으면 거기서 끝) 간격을 늘려 다시 낸다
@@ -1463,15 +1463,16 @@ function study(bars, x) {
     ...(z && { up: r(top.v, x.exit), upT: top.t, down: r(low.v, x.exit), downT: low.t, now: r(z.c, x.exit), nowT: z.t, back: x.exit < x.entry ? post.find((b) => b.h >= x.entry)?.t || null : null }) };
 }
 
-// 산 다음 분부터 11:00까지 익절 tp·손절 sl로 팔았다면(수수료 전). 한 분 안에 둘 다 닿으면 손절로 친다. 분봉이 모자라면 null
+// 산 다음 분부터 11:00까지 익절 tp·손절 sl로 팔았다면(수수료 전). 한 분 안에 둘 다 닿으면 손절로 친다. 분봉이 모자라거나 중간이 5분 넘게 비면 null
 function replay(bars, { inT, entry }, tp, sl) {
   const b = bars.filter((x) => x.t > inT && x.t < END);
-  if (!b.length || mins(b[0].t) > mins(inT) + 3 || b.at(-1).t < '1055') return null;
+  if (!b.length || mins(b[0].t) > mins(inT) + 3 || b.at(-1).t < '1055' || b.some((x, i) => i && mins(x.t) - mins(b[i - 1].t) > 5)) return null;
   const T = entry * (1 + tp), S = entry * (1 - sl);
   for (const x of b) {
     if (x.o <= S) return x.o / entry - 1;   // 건너뛰어 열리면 그 값에 팔린다
+    if (x.o >= T) return x.o / entry - 1;
     if (x.l <= S) return -sl;
-    if (x.h >= T) return Math.max(x.o, T) / entry - 1;
+    if (x.h >= T) return tp;
   }
   return b.at(-1).c / entry - 1;
 }
@@ -1487,14 +1488,16 @@ function line(s, state) {
   return `들고 있는 동안 최고 ${pct(s.hi)}(${hm(s.hiT)}), 최저 ${pct(s.lo)}(${hm(s.loT)})였어요.`;
 }
 
-// 여러 날 비교. picks가 들어 있는 리포트들(하루 하나). 20거래일 전에는 며칠째인지만
-function compare(reports) {
+// 여러 날 비교. picks가 들어 있는 리포트들(하루 하나, 맨 앞이 오늘). 오늘과 익절·손절이 같은 날끼리만 센다. 20거래일 전에는 며칠째인지만
+const ruleOf = (r) => r.top5?.rule || '0.03/0.03/0.02';
+function compare(all0) {
+  const reports = all0.filter((r) => ruleOf(r) === ruleOf(all0[0]));
   const day = reports.map((r) => (r.top5?.picks || []).filter((p) => p.sim?.alts.length === ALTS.length && p.sim.alts.every((x) => x != null))).filter((d) => d.length), all = day.flat();
   if (day.length < DAYS) return { days: day.length, need: DAYS };
   const row = (r) => ({ n: r.length, win: r.filter((x) => x > 0).length, avg: r.reduce((a, x) => a + x, 0) / r.length });
-  const stops = reports.flatMap((r) => (r.top5?.picks || []).filter((p) => p.state === '손절' && p.study?.nowT));
+  const stops = reports.flatMap((r) => (r.top5?.picks || []).filter((p) => p.state === '손절' && p.study?.nowT >= '1055'));
   return { days: day.length, need: DAYS, now: row(all.map((p) => p.sim.now)), alts: ALTS.map(([tp, sl], i) => ({ tp, sl, ...row(all.map((p) => p.sim.alts[i])) })),
-    stops: { n: stops.length, back: stops.filter((p) => p.study.back && p.study.back <= END).length } };
+    stops: { n: stops.length, back: stops.filter((p) => p.study.back && p.study.back < END).length } };
 }
 module.exports = { study, replay, replays, line, compare, ALTS, DAYS };
 
@@ -1547,11 +1550,11 @@ function rebound(bars) {
   return last.c > pv / v && l3[0].l < l3[1].l && l3[1].l < l3[2].l && last.c >= low * 1.01;
 }
 // 상승 구간: 현재가가 시가와 VWAP 둘 다 위
-function rising(bars) {
+function rising(bars, now = bars.at(-1)?.c) {   // now: 봉보다 새 체결가가 있으면 그 값으로
   if (bars.length < 5) return null;
   let pv = 0, v = 0;
   for (const b of bars) { pv += b.c * b.v; v += b.v; }
-  const last = bars.at(-1).c, vwap = v ? pv / v : last;
+  const last = now, vwap = v ? pv / v : last;
   return last > bars[0].o && last > vwap;
 }
 
@@ -1597,6 +1600,8 @@ class FocusBook {
   #leave(p, c, why, src) { Object.assign(p, { exit: c, exitT: this.#hm(), why, r: c / p.entry - 1, xTouch: c, xAt: this.now(), xSrc: src }); }
   // 익절·손절·11:00
   #judge(code, p, c) { const r = c / p.entry - 1; return r >= this.tpOf(code) ? '익절' : r <= this.sl ? '손절' : M.minuteKst(this.now()) >= EXIT ? '시간' : null; }
+  // 신호를 먼저 저장하고 알린다: 주문이 나간 뒤 앱이 꺼져도 다시 켰을 때 왜 샀는지 안다
+  #tell(code) { this.save(this.s); this.signal(code); }
   // 실시간 체결이 올 때마다. 살 때·팔 때가 됐으면 true. bars: 지금까지의 1분봉(기다리지 않고 준 것)
   onPrice(code, c, bars, src = '실시간') {
     const s = this.s, m = M.minuteKst(this.now()), p = s.pos[code];
@@ -1608,7 +1613,7 @@ class FocusBook {
       if (!why) return false;
       this.#leave(p, c, why, src);
     } else {
-      if (m < FROM || m > TO || !bars?.length || this.#late(bars) || !rising(bars)) return false;
+      if (m < FROM || m > TO || !bars?.length || this.#late(bars) || !rising(bars, c)) return false;
       this.#enter(code, c, src);
     }
     this.save(s);
@@ -1659,10 +1664,10 @@ class FocusBook {
     }
     if (!s.sector && m < FROM) { s.note = '09:10에 오늘 살 종목과 금액을 정해요.'; this.save(s); return; }
     if (!s.sector && m <= TO) {
-      const b = this.brief();
+      const b = this.brief(), r = s.rules ||= this.rules();   // 순위를 기다리는 사이 규칙을 바꿔도 오늘은 09:10 것
       let movers = [], failed = false;
       try { movers = await this.movers(); } catch (e) { this.error = `상승률 순위: ${e.message}`; failed = true; }
-      const r = this.rules(), today = b?.day === day ? b : null, c = choose(today, movers, this.universe(), r.n + SPARE);
+      const today = b?.day === day ? b : null, c = choose(today, movers, this.universe(), r.n + SPARE);
       if (failed && c.codes.length < r.n && m < FROM + 5) s.note = '상승률 순위를 못 받아 다시 시도해요(09:15까지).';
       else if (c.codes.length) {
         const px = {}; let end;   // 값을 못 받은 종목은 비중대로만 떼어 둔다
@@ -1674,7 +1679,7 @@ class FocusBook {
       } else s.note = '고를 종목을 아직 못 찾았어요(09:30까지 다시 시도해요).';
     }
     if (!s.sector) { if (m > TO) s.note = '09:30까지 조건에 맞는 종목이 없어 오늘은 못 샀어요.'; this.save(s); return; }
-    if (this.told !== s.codes.join()) { this.told = s.codes.join(); this.signal(); }   // 정한 종목은 점검 전에 실시간부터 붙인다
+    if (this.told !== s.codes.join()) { this.told = s.codes.join(); this.#tell(); }   // 정한 종목은 점검 전에 실시간부터 붙인다
     for (const code of s.codes) {
       const p = s.pos[code];
       if (p?.exit) continue;
@@ -1686,18 +1691,18 @@ class FocusBook {
         if (bars.length < 5) {   // 분봉을 못 받았으면 한투가 주는 시가·평균가로 같은 규칙을 본다
           let q = null;
           try { q = await this.snap(code); } catch (e) { this.error = `${code} 시세: ${e.message}`; }
-          if (q && q.o > 0 && q.vw > 0 && q.c > q.o && q.c > q.vw && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, q.c, '조회'); this.signal(code); }
+          if (q && q.o > 0 && q.vw > 0 && q.c > q.o && q.c > q.vw && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, q.c, '조회'); this.#tell(code); }
           continue;
         }
         if (this.#late(bars)) { this.error = `${code} 분봉이 ${this.#late(bars)}분 늦어요`; continue; }   // 오래된 분봉으로는 사지 않음
-        if (rising(bars)) { c = await this.#last(code, bars); if (c && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, c, '점검'); this.signal(code); } }
+        if (rising(bars)) { c = await this.#last(code, bars); if (c && rising(bars, c) && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, c, '점검'); this.#tell(code); } }
         continue;
       }
       if (!c) { this.error = `${code} 지금 가격을 못 받았어요`; continue; }   // 오래된 가격으로는 팔지 않음
       if (p.exit) continue;
       p.last = c;
       const why = this.#judge(code, p, c);
-      if (why) { this.#leave(p, c, why, '점검'); this.signal(code); }   // 나머지 종목 점검을 기다리지 않고 바로 주문
+      if (why) { this.#leave(p, c, why, '점검'); this.#tell(code); }   // 나머지 종목 점검을 기다리지 않고 바로 주문
     }
     if (m > TO) await this.#alt(s, m, t);
     this.save(s);
@@ -4783,9 +4788,9 @@ function reportSlot({ m, open, old, flat }) {
   return !flat && m < 11 * 60 + 10 ? { part: 1, can: false, text: '단타를 파는 중이에요' } : { part: 1, can: true, text: '단타 리포트 쓰기' };
 }
 
-// part: 장중에 버튼으로 쓴 것(1 = 11시, 2 = 14시). bars: 산 종목의 오늘 1분봉(판 뒤 돌아보기). past: 지난 리포트(여러 날 비교)
+// part: 장중에 버튼으로 쓴 것(1 = 11시, 2 = 14시). bars: 산 종목의 오늘 1분봉(판 뒤 돌아보기). past: 지난 리포트(여러 날 비교). prev: 오늘 먼저 쓴 리포트(분봉을 못 받으면 그때 돌아본 것을 이어 쓴다)
 // 단타·직접 매매의 손익과 수익률은 수수료·세금을 빼기 전 값이고, 수수료·세금은 fee에 따로 적는다(2026-12-29 사용자 결정).
-function buildReport({ day, at, core, focus, names = () => null, brief, briefScore, part = null, bars = {}, past = [] }) {
+function buildReport({ day, at, core, focus, names = () => null, brief, briefScore, part = null, bars = {}, past = [], prev = null }) {
   const notes = [];
   // 계좌: 오늘 기록 vs 직전 기록(입출금은 nav로 뺀다)
   const h = core?.equityHistory || [], t = h.at(-1), y = h.at(-2);
@@ -4811,7 +4816,7 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
     const td = x?.today?.day === day ? x.today : null, cap = td ? (td.start || 0) + (td.in || 0) : 0, net = cap > 0 && Number.isFinite(td.end) ? td.end - cap : null, mine = (x?.fills || []).filter((f) => f.day === day);
     const fee = mine.reduce((a, f) => a + (f.qty || 0) * (f.avg || f.price || 0) * (f.side === 'buy' ? FEE : FEE + TAX), 0), won = net == null ? null : net + fee;
     return { ret: td && Number.isFinite(td.ret) ? td.ret + (cap > 0 ? fee / cap : 0) : won != null ? won / cap : null, won: won == null ? null : Math.round(won), fee: Math.round(fee),
-      fills: mine.map((f) => ({ at: String(f.at).slice(11, 16), code: f.code, name: names(f.code) || focus?.book?.names?.[f.code] || f.code, side: f.side, qty: f.qty, price: f.price, pnl: f.pnl ?? null })).reverse() };
+      fills: mine.map((f) => ({ at: String(f.at).slice(11, 16), code: f.code, name: names(f.code) || focus?.book?.names?.[f.code] || f.code, side: f.side, qty: f.qty, price: f.price, pnl: f.pnl ?? null, gross: f.gross ?? null })).reverse() };
   };
 
   // 단타 top5 모의 주문: 오늘 고른 5종목과 결과(장부 기준가), 실제 체결
@@ -4827,14 +4832,16 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
       const ru = fb.rules || {}, study = X.study(b, x);
       return { study, line: X.line(study, p.why), sim: X.replays(b, x, code === fb.codes[0] ? ru.tp1 ?? 0.03 : ru.tp ?? 0.03, Math.abs(ru.sl ?? 0.02)) };
     };
+    const keep = (code, z) => { const o = prev?.top5?.picks?.find((q) => q.code === code); const s = (z?.study.nowT || '') >= (o?.study?.nowT || '') ? z || o : o;   // 판 뒤를 더 길게 본 쪽
+      return { ...(s?.study && { study: s.study, line: s.line }), sim: z?.sim ?? o?.sim ?? null }; };
     const picks = (fb.codes || []).map((code) => {
       const p = fb.pos?.[code], got = p && !p.missed && (p.real || bought0.has(code));
       const a = fb.alt?.[code], vr = (v) => (v ? (v.exit ? v.r : (v.last ?? v.entry) / v.entry - 1) : null);
       return { code, name: fb.names?.[code] || code, from: fb.from?.[code] || null, state: !p ? '안 삼' : got ? p.why || '보유' : '못 삼', t: p?.t || null, exitT: p?.exitT || null, r: !got ? null : fx?.gains?.[code] ? fx.gains[code].r : p.exit ? p.r : (p.last ?? p.entry) / p.entry - 1, won: got ? fx?.gains?.[code]?.won ?? null : null, missed: p && !got ? p.missed || '주문이 체결되지 않았어요' : null,
-        ...(got && p.exit > 0 && look(code, p)),
+        ...(got && p.exit > 0 && keep(code, look(code, p))),
         alt: a ? { plain: vr(a.plain), rb: vr(a.rb), rbT: a.rb?.t || null } : null };
     });
-    top5 = { basis: fb.sector || null, note: fb.note || null, ...mine, picks, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
+    top5 = { rule: [fb.rules?.tp1 ?? 0.03, fb.rules?.tp ?? 0.03, Math.abs(fb.rules?.sl ?? 0.02)].join('/'), basis: fb.sector || null, note: fb.note || null, ...mine, picks, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
     const bought = picks.filter((p) => p.t && !p.missed), win = bought.filter((p) => p.r > 0).length;
     notes.push(bought.length ? `단타: ${bought.length}종목 매수, ${win}개 이익 · 몫 ${pct(top5.ret)}.` : picks.some((p) => p.missed) ? '단타: 신호는 났지만 주문이 체결되지 않아 못 샀어요.' : `단타: ${fb.codes?.length ? '오르는 종목이 없어 사지 않았어요.' : fb.note || '오늘 고른 종목이 없어요.'}`);
     if (top5.error) notes.push(`단타 주문 오류: ${top5.error}`);
@@ -4846,8 +4853,8 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
   let direct = null;
   const dx = focus?.exec?.direct;
   if (dx) {
-    const d = sleeve(dx), sold = d.fills.filter((f) => f.pnl != null), cost = d.fills.reduce((a, f) => a + f.qty * f.price * (f.side === 'buy' ? 0 : 2 * FEE + TAX), 0);
-    if (d.fills.length || dx.held?.length) direct = { ...d, pnl: sold.length ? Math.round(sold.reduce((a, f) => a + f.pnl, 0) + cost) : null, held: (dx.held || []).map((h) => ({ code: h.code, name: h.name, qty: h.qty, r: h.avgPrice > 0 ? h.price / h.avgPrice - 1 : null })) };
+    const d = sleeve(dx), sold = d.fills.filter((f) => f.gross != null);
+    if (d.fills.length || dx.held?.length) direct = { ...d, pnl: sold.length ? sold.reduce((a, f) => a + f.gross, 0) : null, held: (dx.held || []).map((h) => ({ code: h.code, name: h.name, qty: h.qty, r: h.avgPrice > 0 ? h.price / h.avgPrice - 1 : null })) };
   }
 
   // 장타 = 계좌 전체 − 단타 − 직접 매매. 입출금한 날은 나눠 낼 수 없어 비워 둔다
@@ -5461,13 +5468,14 @@ function notify(d) { const k = alertKind(d.title); if (k && (readJson(F.alerts) 
 // 계좌마다 따로 두는 기록. 증권사나 계좌를 바꾸면 옛 기록은 옆에 치워 두고(되돌리면 다시 쓴다) 섞지 않는다
 const OWN = ['kisState', 'intraday', 'focus', 'focusExec', 'desk', 'alloc', 'reports', 'phone', 'paper'];
 function fnv(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; return h.toString(36); }
+// 옮기는 도중에 꺼져도 되게: 옛 기록을 모두 치워 둔 다음 moving을 적고, 그 뒤에 새 계좌 것으로 바꾼다. moving이 남아 있으면 치워 둔 것에서 다시 바꾼다
 function ownAccount(k) {
-  const who = fnv(brokerOf(k).id + ':' + (k.account || '')), was = readJson(F.account)?.who;
-  if (was === who) return;
-  if (was) for (const n of OWN) {
-    const aside = (id) => F[n].replace(/\.json$/, `-${id}.json`), cur = readJson(F[n]), old = readJson(aside(who));
-    if (cur) writeJson(aside(was), cur);
-    if (old) writeJson(F[n], old); else if (cur) fs.unlinkSync(F[n]);
+  const who = fnv(brokerOf(k).id + ':' + (k.account || '')), a = readJson(F.account);
+  if (a?.who === who && !a.moving) return;
+  const aside = (n, id) => F[n].replace(/\.json$/, `-${id}.json`), put = (f, x) => { if (x) writeJson(f, x); else if (readJson(f)) fs.unlinkSync(f); };
+  if (a) {
+    if (!a.moving) { for (const n of OWN) put(aside(n, a.who), readJson(F[n])); writeJson(F.account, { ...a, moving: true }); }
+    for (const n of OWN) put(F[n], readJson(aside(n, who)));
   }
   writeJson(F.account, { who, at: M.isoKst() });
 }
@@ -5675,6 +5683,7 @@ async function dailyReport(now) {
   if (w < 1 || w > 5 || M.minuteKst(now) < 16 * 60 || engine.s?.marketDate !== day) return;
   const old = todayReport(day);
   if (old?.v === 2 && !old.part) return;   // 옛 형식과 장중에 쓴 것은 마무리 리포트로 바꾼다
+  if (writing) return;   // 버튼으로 쓰는 중이면 다음 차례에
   const r = await writeReport(now, null);
   if (old && !old.part) return;
   const a = r.account;
@@ -5691,10 +5700,8 @@ async function makeReport(now, part) {
     for (const c of codes) bars[c] = live.barsNow(c);
   }
   const list = readJson(F.reports) || [], old = list[0]?.day === day;
-  const r = buildReport({ part, bars, past: old ? list.slice(1) : list, day, at: M.isoKst(now), core: engine.view(), focus: focusBook && { book: focusBook.view(), exec: desk?.view() }, names: nameFor,
+  const r = buildReport({ part, bars, prev: old ? list[0] : null, past: old ? list.slice(1) : list, day, at: M.isoKst(now), core: engine.view(), focus: focusBook && { book: focusBook.view(), exec: desk?.view() }, names: nameFor,
     brief: sectorLab?.s.brief, briefScore: (sectorLab?.s.briefScores || []).at(-1) });
-  // 분봉을 못 받아 비었으면 먼저 쓴 리포트의 것을 이어 쓴다
-  if (old) for (const p of r.top5?.picks || []) { const o = list[0].top5?.picks?.find((q) => q.code === p.code); if (!p.sim && o?.sim) p.sim = o.sim; if (!p.study && o?.study) Object.assign(p, { study: o.study, line: o.line }); }
   writeJson(F.reports, [r, ...(old ? list.slice(1) : list)].slice(0, 60));
   return r;
 }

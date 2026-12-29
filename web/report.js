@@ -11,14 +11,15 @@
   const both = (w, r) => (Number.isFinite(w) ? `${swon(w)} (${pct(r)})` : pct(r));   // 예전 리포트에는 금액이 없다
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
-  let reports = [], slot = null, idx = 0, open = false, busy = false;
+  let reports = [], slot = null, idx = 0, open = false, busy = false, gen = 0;   // gen: 버튼을 누른 횟수(누르기 전에 보낸 조회의 늦은 답은 버린다)
 
   async function load() {
     if (document.hidden) return;
+    const g = gen;
     try {
       const r = await fetch('/api/reports', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!r.ok) { box.hidden = true; return; }
-      if (!busy) take(await r.json());
+      const x = await r.json(); if (!busy && g === gen) take(x);
     } catch { /* 다음 차례에 */ }
   }
   function take(x) {
@@ -33,9 +34,9 @@
     if (!slot || idx) return [];
     const b = el('button', slot.can ? 'primary rp-make' : 'secondary rp-make', busy ? '쓰는 중이에요' : slot.text); b.type = 'button'; b.disabled = !slot.can || busy;
     b.onclick = async () => {
-      busy = true; render(); let x = null;
+      busy = true; gen++; render(); let x = null;
       try { x = await UI.call('/api/reports', {}, 40e3); } catch (e) { UI.toast(e.message); }
-      busy = false; if (x) { take(x); UI.toast('단타 리포트를 썼어요.'); } else load();
+      busy = false; gen++; if (x) { take(x); UI.toast('단타 리포트를 썼어요.'); } else load();
     };
     return [b];
   }
