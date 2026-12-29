@@ -11,18 +11,33 @@
   const both = (w, r) => (Number.isFinite(w) ? `${swon(w)} (${pct(r)})` : pct(r));   // 예전 리포트에는 금액이 없다
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
-  let reports = [], idx = 0, open = false;
+  let reports = [], slot = null, idx = 0, open = false, busy = false;
 
   async function load() {
     if (document.hidden) return;
     try {
       const r = await fetch('/api/reports', { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!r.ok) { box.hidden = true; return; }
-      reports = (await r.json()).reports || [];
-      window.dispatchEvent(new CustomEvent('ai:reports', { detail: reports }));
-      idx = Math.min(idx, Math.max(0, reports.length - 1));
-      render();
+      if (!busy) take(await r.json());
     } catch { /* 다음 차례에 */ }
+  }
+  function take(x) {
+    reports = x.reports || []; slot = x.slot || null;
+    window.dispatchEvent(new CustomEvent('ai:reports', { detail: reports }));
+    idx = Math.min(idx, Math.max(0, reports.length - 1));
+    render();
+  }
+
+  // 장중에 쓰는 단타 리포트: 11:00부터 한 번, 14:00부터 한 번 더(되는지는 엔진이 정한다)
+  function maker() {
+    if (!slot || idx) return [];
+    const b = el('button', slot.can ? 'primary rp-make' : 'secondary rp-make', busy ? '쓰는 중이에요' : slot.text); b.type = 'button'; b.disabled = !slot.can || busy;
+    b.onclick = async () => {
+      busy = true; render(); let x = null;
+      try { x = await UI.call('/api/reports', {}); } catch (e) { UI.toast(e.message); }
+      busy = false; if (x) { take(x); UI.toast('단타 리포트를 썼어요.'); } else load();
+    };
+    return [b];
   }
 
   function fact(dt, dd, cls) { const d = el('div'); d.append(el('dt', '', dt), el('dd', cls || '', dd)); return d; }
@@ -39,13 +54,14 @@
   }
 
   function render() {
-    if (!reports.length) { box.hidden = false; $('rp-day').textContent = ''; $('rp-body').replaceChildren(el('p', 'muted small', '장이 끝나면(16시 무렵) 첫 리포트가 만들어져요.')); return; }
+    if (!reports.length) { box.hidden = false; $('rp-day').textContent = ''; $('rp-body').replaceChildren(...maker(), el('p', 'muted small', slot?.can ? '누르면 지금까지의 단타 결과를 정리해요. 16:00에는 자동으로 마무리해요.' : '장이 끝나면(16시 무렵) 첫 리포트가 만들어져요.')); return; }
     box.hidden = false;
     const r = reports[idx], a = r.account || {};
     $('rp-day').textContent = r.day.slice(5).replace('-', '.');
     $('rp-prev').disabled = idx >= reports.length - 1;
     $('rp-next').disabled = idx <= 0;
-    const body = [];
+    const body = [...maker()];
+    if (r.part) body.push(el('p', 'rp-tiny rp-part', `${r.at.slice(11, 16)}에 쓴 중간 리포트예요. 장타 손익은 장이 끝날 때까지 바뀌고, 16:00에 마무리해요.`));
 
     const stat = (k, v, c) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', v)); return d; };
     const L = r.long, T = r.top5, D = r.direct && Number.isFinite(r.direct.won) ? r.direct : null, sold = T?.picks?.some((p) => p.r != null);
@@ -109,7 +125,8 @@
       section('단타', [both(t.won, t.ret), `체결 ${t.fills.length}건`], tone(t.ret), t.picks.map((p) => {
         const when = p.t ? ` · ${hm(p.t)}${p.exitT ? `→${hm(p.exitT)}` : ''}` : '';
         const alt = p.alt ? `가상 · 09:31에 샀다면 ${pct(p.alt.plain)} · 반등 때 샀다면 ${p.alt.rbT ? `${pct(p.alt.rb)} (${hm(p.alt.rbT)})` : '신호 없음'}` : '';
-        return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt, p.code, p.name);
+        const after = Number.isFinite(p.after) ? `판 뒤 ${r.at.slice(11, 16)}까지 ${pct(p.after)}` : '';
+        return row(`${p.name} · ${p.state}${p.missed ? '' : when}`, p.r == null ? '—' : both(p.won, p.r), tone(p.r), p.missed || alt || after, p.code, p.name);
       }), t.note || '오늘 고른 종목이 없어요.', t.basis ? `고른 방식: ${t.basis}` : '');
     }
     if (r.direct) {
@@ -129,6 +146,6 @@
   $('rp-prev').onclick = () => { if (idx < reports.length - 1) { idx++; render(); } };
   $('rp-next').onclick = () => { if (idx > 0) { idx--; render(); } };
   load();
-  setInterval(load, 300e3);
+  setInterval(load, 60e3);
   document.addEventListener('visibilitychange', load);
 })();

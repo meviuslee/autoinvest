@@ -4698,7 +4698,18 @@ function tally(days, today) {
 }
 const pct = (x) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${(Math.abs(x) * 100).toFixed(2)}%`);
 
-function buildReport({ day, at, core, focus, names = () => null, brief, briefScore }) {
+// 단타 리포트 버튼: 11:00(단타 정리 뒤)부터 한 번, 14:00부터 한 번 더. 16:00에는 앱이 마무리 리포트로 바꾼다.
+// 돌려주는 것: null(장이 쉬거나 마무리됨) 또는 { part, can, text }
+function reportSlot({ m, open, old, flat }) {
+  if (!open || m >= 16 * 60 || (old && !old.part)) return null;
+  if (m < 11 * 60) return { part: 1, can: false, text: '11:00에 단타를 정리하면 쓸 수 있어요' };
+  if (m >= 14 * 60) return old?.part === 2 ? { part: 2, can: false, text: '16:00에 자동으로 마무리해요' } : { part: 2, can: true, text: old ? '지금까지로 다시 쓰기' : '단타 리포트 쓰기' };
+  if (old) return { part: 1, can: false, text: '14:00에 한 번 더 쓸 수 있어요' };
+  return !flat && m < 11 * 60 + 10 ? { part: 1, can: false, text: '단타를 파는 중이에요' } : { part: 1, can: true, text: '단타 리포트 쓰기' };
+}
+
+// part: 장중에 버튼으로 쓴 것(1 = 11시, 2 = 14시). last: 지금 가격(판 뒤 얼마나 움직였는지)
+function buildReport({ day, at, core, focus, names = () => null, brief, briefScore, part = null, last = () => null }) {
   const notes = [];
   // 계좌: 오늘 기록 vs 직전 기록(입출금은 nav로 뺀다)
   const h = core?.equityHistory || [], t = h.at(-1), y = h.at(-2);
@@ -4735,6 +4746,7 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
       const p = fb.pos?.[code], got = p && !p.missed && (p.real || bought0.has(code));
       const a = fb.alt?.[code], vr = (v) => (v ? (v.exit ? v.r : (v.last ?? v.entry) / v.entry - 1) : null);
       return { code, name: fb.names?.[code] || code, from: fb.from?.[code] || null, state: !p ? '안 삼' : got ? p.why || '보유' : '못 삼', t: p?.t || null, exitT: p?.exitT || null, r: !got ? null : fx?.gains?.[code] ? fx.gains[code].r : p.exit ? p.r : (p.last ?? p.entry) / p.entry - 1, won: got ? fx?.gains?.[code]?.won ?? null : null, missed: p && !got ? p.missed || '주문이 체결되지 않았어요' : null,
+        after: got && p.exit > 0 && last(code) > 0 ? last(code) / (mine.fills.filter((f) => f.side === 'sell' && f.code === code).at(-1)?.price || p.exit) - 1 : null,
         alt: a ? { plain: vr(a.plain), rb: vr(a.rb), rbT: a.rb?.t || null } : null };
     });
     top5 = { basis: fb.sector || null, note: fb.note || null, ...mine, picks, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
@@ -4742,7 +4754,7 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
     notes.push(bought.length ? `단타: ${bought.length}종목 매수, ${win}개 이익 · 몫 ${pct(top5.ret)}.` : picks.some((p) => p.missed) ? '단타: 신호는 났지만 주문이 체결되지 않아 못 샀어요.' : `단타: ${fb.codes?.length ? '오르는 종목이 없어 사지 않았어요.' : fb.note || '오늘 고른 종목이 없어요.'}`);
     if (top5.error) notes.push(`단타 주문 오류: ${top5.error}`);
     if (top5.halted) notes.push('단타 몫이 멈춰 있어요.');
-    if (top5.held) notes.push('단타가 장 마감 뒤에도 종목을 들고 있어요. 확인이 필요해요.');
+    if (top5.held) notes.push(`단타가 ${part ? '11시가 지났는데도' : '장 마감 뒤에도'} 종목을 들고 있어요. 확인이 필요해요.`);
   }
 
   // 직접 매매: 오늘 체결이나 보유가 있을 때만
@@ -4768,6 +4780,8 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
     if (worst?.won < 0) say(`가장 크게 잃은 건 ${worst.name}${yeyo(worst.name)}. ${worst.exitT ? how(worst) : '아직 들고 있고'}`, worst.won);
     const late = b.filter((p) => p.state === '시간' && p !== (best?.won > 0 ? best : null) && p !== (worst?.won < 0 ? worst : null)).map((p) => p.name);
     if (late.length) say(`${late.join('·')}${eun(late.at(-1))} 11:00에 시간이 끝나 팔았어요.`);
+    const sold = b.filter((p) => p.after != null);
+    if (sold.length) say(`판 뒤 ${String(at).slice(11, 16)}까지 그 종목${sold.length > 1 ? '들은 평균' : '은'} ${pct(sold.reduce((a, p) => a + p.after, 0) / sold.length)} 움직였어요.`);
     const alt = out.filter((p) => p.alt?.plain != null);
     if (alt.length) say(`안 산 ${alt.map((p) => p.name).join('·')}${eun(alt.at(-1).name)} 09:31에 샀다면 ${alt.length > 1 ? '평균 ' : ''}${pct(alt.reduce((a, p) => a + p.alt.plain, 0) / alt.length)}였어요(세금 전).`);
   }
@@ -4782,10 +4796,10 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
   const b = brief?.day === day ? { title: brief.headline || null, score: briefScore?.day === day ? briefScore : null } : null;
   if (b?.score?.calls) notes.push(`모닝 브리프 업종 예측 ${b.score.hits}/${b.score.calls} 적중.`);
 
-  return { v: 2, day, at, account, long, why, record, trades, holdings, top5, direct, brief: b, notes };
+  return { v: 2, ...(part && { part }), day, at, account, long, why, record, trades, holdings, top5, direct, brief: b, notes };
 }
 
-module.exports = { buildReport, tally };
+module.exports = { buildReport, reportSlot, tally };
 
 });
 __def("sector-lab", function (module, exports, require, __dirname) {
@@ -5327,7 +5341,7 @@ const { DayRules } = require('./day-rules');
 const { KisEngine } = require('./kis-engine');
 const { Lab } = require('./lab');
 const { MarketGate } = require('./market-gate');
-const { buildReport } = require('./report');
+const { buildReport, reportSlot } = require('./report');
 const { versus, longDay } = require('./versus');
 const { Desk } = require('./desk');
 const { KisLive } = require('./live');
@@ -5573,15 +5587,21 @@ async function extras(now, active) {
 function dailyReport(now) {
   const day = M.dayKst(now), w = M.weekday(day);
   if (w < 1 || w > 5 || M.minuteKst(now) < 16 * 60 || engine.s?.marketDate !== day) return;
-  const list = readJson(F.reports) || [];
-  const old = list[0]?.day === day ? list[0] : null;
-  if (old?.v === 2) return;   // 옛 형식으로 만든 오늘 리포트는 새 형식으로 한 번 다시 쓴다(알림 없이)
-  const r = buildReport({ day, at: M.isoKst(now), core: engine.view(), focus: focusBook && { book: focusBook.view(), exec: desk?.view() }, names: nameFor,
+  const old = todayReport(day);
+  if (old?.v === 2 && !old.part) return;   // 옛 형식과 장중에 쓴 것은 마무리 리포트로 바꾼다
+  const r = writeReport(now, null);
+  if (old && !old.part) return;
+  const a = r.account;
+  notify({ title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.top5?.fills.length || 0) + (r.direct?.fills.length || 0)}건 — 리포트 탭에서 확인하세요.` });
+}
+const todayReport = (day) => { const r = (readJson(F.reports) || [])[0]; return r?.day === day ? r : null; };
+const slotNow = (now = Date.now()) => { const day = M.dayKst(now); return reportSlot({ m: M.minuteKst(now), open: !!info && engine.s?.marketDate === day, old: todayReport(day), flat: !desk || desk.flat('top5') }); };
+function writeReport(now, part) {
+  const day = M.dayKst(now), list = readJson(F.reports) || [], old = list[0]?.day === day;
+  const r = buildReport({ part, last: (c) => live?.price(c)?.c, day, at: M.isoKst(now), core: engine.view(), focus: focusBook && { book: focusBook.view(), exec: desk?.view() }, names: nameFor,
     brief: sectorLab?.s.brief, briefScore: (sectorLab?.s.briefScores || []).at(-1) });
   writeJson(F.reports, [r, ...(old ? list.slice(1) : list)].slice(0, 60));
-  if (old) return;
-  const a = r.account;
-  notify({ title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.top5?.fills.length || 0) + (r.direct?.fills.length || 0)}건 — 홈에서 확인하세요.` });
+  return r;
 }
 
 // 새 체결·경고를 폰 알림으로. 처음 켤 때는 지난 기록을 알리지 않고 기준점만 잡는다.
@@ -5729,7 +5749,13 @@ async function route(method, path, query, b) {
     }
     return { kinds: ALERTS.map(([id, name]) => ({ id, name, on: cfg[id] !== false })) };
   }
-  if (key === 'GET /api/reports') return { reports: readJson(F.reports) || [] };
+  if (key === 'GET /api/reports') return { reports: readJson(F.reports) || [], slot: slotNow() };
+  if (key === 'POST /api/reports') {
+    const s = slotNow();
+    if (!s?.can) throw new HttpError(409, s?.text || '지금은 쓸 수 없어요.');
+    writeReport(Date.now(), s.part);
+    return { reports: readJson(F.reports) || [], slot: slotNow() };
+  }
   if (key === 'GET /api/equity') return { points: equityLog.points };
   if (key === 'GET /api/state') return { ...engine.view(), versus: compare(), login: false, phone: { mode }, brokerInfo: info, fresh: !!engine.s.fresh, noKey: !info };
   if (key === 'GET /api/company') return company(query.get('code') || '');

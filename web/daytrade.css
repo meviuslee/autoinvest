@@ -115,3 +115,5 @@
 .start-steps { margin: 12px 0; padding-left: 1.3em; } .start-steps li { margin: 8px 0; } .start-steps b { display: block; }
 @media (max-width: 380px) { .fx-from, .fx-state { grid-column: 1 / -1; text-align: left; } }   /* 접는 폰 바깥 화면: 이름이 잘리지 않게 한 줄씩 */
 .notice.warning.soft { background: var(--soft); color: var(--muted); border-color: transparent; }   /* 잠깐 늦은 것: 놀라지 않게 */
+.rp-make { width: 100%; min-height: 48px; margin: 4px 0 8px; }
+.rp-part { margin-bottom: 14px; }
