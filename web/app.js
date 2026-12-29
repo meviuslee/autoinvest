@@ -332,8 +332,11 @@
     $('updated').classList.toggle('stale', lag >= 5);
     const alerts = [];
     if (s.status === 'halted') alerts.push(`운용 정지 · ${s.statusReason || '정지 사유를 확인해 주세요.'}`);
-    if (s.lastError) alerts.push(`최근 오류 · ${s.lastError}`);
+    // 서버가 한두 번 늦은 것은 오류가 아니다: 3분 넘게 이어질 때만 빨갛게
+    const slow = /연결할 수 없습니다/.test(s.lastError || '') && lag < 3;
+    if (s.lastError) alerts.push(slow ? '증권사 서버 응답이 잠깐 늦어요. 1분마다 다시 확인해요.' : `최근 오류 · ${s.lastError}`);
     message('global-alert', alerts.join('\n'));
+    $('global-alert').classList.toggle('soft', slow && alerts.length === 1);
     if (visible('home')) renderHome();
     if (visible('holdings')) renderHoldings();
     if (visible('history')) renderHistory();
