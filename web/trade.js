@@ -35,7 +35,7 @@
       q = r; got = Date.now(); if (first && !typed) qty = side === 'sell' ? Math.max(1, r.limits?.direct || 1) : 1;
       $('tr-error').hidden = true;
     } catch (e) { if (pick?.code === code) { $('tr-error').textContent = e.message; $('tr-error').hidden = false; } }
-    finally { loading = false; const m = UI.mins(); nextAt = Date.now() + (m >= 540 && m <= 930 ? 2e3 : 20e3); if (pick?.code === code) draw(); }
+    finally { loading = false; const m = UI.mins(); nextAt = Date.now() + (m >= 540 && m <= 930 ? 1e3 : 20e3); if (pick?.code === code) draw(); }
   }
   setInterval(() => { if (pick && !document.hidden && box.offsetParent && Date.now() >= nextAt) load(); }, 500);
 

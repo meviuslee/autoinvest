@@ -93,7 +93,7 @@
   }
   // 1분봉. bars: [[t,o,h,l,c]…], lines: [{ y, text, cls }], marks: [{ t, y, side }]
   function candles(bars, { lines = [], marks = [], h = 108, label = '' } = {}) {
-    const W = 340, R = 46, B = 15, T = 5, n = Math.max(bars.length, 24), w = (W - R) / n;
+    const W = 340, R = bars.at(-1)?.[4] >= 1e6 ? 56 : 46, B = 15, T = 5, n = Math.max(bars.length, 24), w = (W - R) / n;
     const ys = [...bars.flatMap((b) => [b[2], b[3]]), ...lines.map((l) => l.y), ...marks.map((m) => m.y)].filter(Number.isFinite);
     const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo || hi * 0.002) * 0.06, a = lo - pad, z = hi + pad;
     const Y = (v) => T + (z - v) / (z - a) * (h - B - T), X = (i) => (i + 0.5) * w, s = svg('svg', { viewBox: `0 0 ${W} ${h}`, class: 'mini', role: 'img', 'aria-label': label });
@@ -124,7 +124,7 @@
   const clock = (iso) => (iso ? String(iso).slice(11, 19) : '');
   const source = (q) => (q ? `${q.src === 'live' ? '한투 실시간' : '한투 조회'} · ${clock(q.at)}` : '한투 가격을 기다리는 중');
 
-  // /api/focus는 여기서만 읽어 여러 카드가 같이 쓴다. 매매 탭을 보는 장중에는 2초, 아니면 30초마다
+  // /api/focus는 여기서만 읽어 여러 카드가 같이 쓴다. 매매 탭을 보는 장중에는 1초, 아니면 30초마다
   let busy = false, nextAt = 0, down = false;   // down: 누르는 중에 화면을 새로 그리면 버튼이 안 눌린다
   document.addEventListener('pointerdown', () => { down = true; }, true);
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { setTimeout(() => { down = false; }, 60); }, true);
@@ -133,7 +133,7 @@
     busy = true;
     try { UI.focus = await call('/api/focus?bars=1'); if (!down) window.dispatchEvent(new CustomEvent('ai:focus', { detail: UI.focus })); }
     catch (e) { window.dispatchEvent(new CustomEvent('ai:focus-error', { detail: e })); }
-    finally { busy = false; const m = mins(), fast = document.getElementById('daytrade')?.offsetParent && m >= 540 && m <= 930 && kst().getUTCDay() % 6; nextAt = Date.now() + (fast ? 2e3 : 30e3); }
+    finally { busy = false; const m = mins(), fast = document.getElementById('daytrade')?.offsetParent && m >= 540 && m <= 930 && kst().getUTCDay() % 6; nextAt = Date.now() + (fast ? 1e3 : 30e3); }
   }
   setInterval(() => { if (!document.hidden && Date.now() >= nextAt) pull(); }, 500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });

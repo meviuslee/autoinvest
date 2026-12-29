@@ -87,13 +87,14 @@
   function slip(x) {
     const list = (x?.slip || []).slice(0, 12), out = $('fx-slip');
     if (!list.length) { out.replaceChildren(el('p', 'muted small', '주문이 체결되면 신호 가격과 실제 체결 가격의 차이를 여기에 적어요.')); return; }
-    const tb = el('table', 'da-vs-table'), hd = el('tr'); for (const h of ['종목', '신호', '체결', '차이', '걸린 시간']) hd.append(el('th', '', h)); tb.append(hd);
+    const tb = el('table', 'da-vs-table'), hd = el('tr'); for (const h of ['종목', '체결 가격', '차이', '걸린 시간']) hd.append(el('th', '', h)); tb.append(hd);
     const names = { ...UI.focus.book?.names, ...Object.fromEntries([...(x.held || []), ...(x.direct?.held || [])].map((h) => [h.code, h.name])) };
+    const sec = (ms) => `${(Math.max(0, ms) / 1000).toFixed(1)}초`, two = (a, b) => { const td = el('td', '', a); td.append(el('small', 'fx-sub', b)); return td; };
     for (const s of list) {
       const tr = el('tr'), cost = -s.diff;   // +면 신호보다 유리하게, −면 불리하게 체결
-      tr.append(el('td', '', `${names[s.code] || s.code} ${s.side === 'buy' ? '매수' : s.why || '매도'}`), el('td', '', UI.num(s.touch)), el('td', '', UI.num(s.fill)), el('td', tone(cost), pct(cost)), el('td', '', `${Math.max(0, (s.doneAt - s.touchAt) / 1000).toFixed(1)}초`)); tb.append(tr);
+      tr.append(el('td', '', `${names[s.code] || s.code} ${s.side === 'buy' ? '매수' : s.why || '매도'}`), two(UI.num(s.fill), `신호 ${UI.num(s.touch)}`), el('td', tone(cost), pct(cost)), s.kind === 'tp' ? two('바로', '미리 걸어 둠') : two(sec(s.doneAt - s.touchAt), `보내기 ${sec(s.sentAt - s.touchAt)}`)); tb.append(tr);
     }
-    out.replaceChildren(tb, el('p', 'muted small', '차이가 −면 신호가 난 가격보다 불리하게 체결된 거예요.'));
+    out.replaceChildren(tb, el('p', 'muted small', '차이가 −면 신호가 난 가격보다 불리하게 체결된 거예요. 보내기는 신호가 난 뒤 한투에 주문이 나갈 때까지 걸린 시간이고, 나머지는 한투에서 체결되길 기다린 시간이에요.'));
   }
 
   function render(v) {
@@ -122,7 +123,7 @@
     const more = (x?.held || []).filter((h) => !(b.codes || []).includes(h.code));   // 전날 못 판 것
     for (const code of [...(b.codes || []), ...more.map((h) => h.code)]) list.append(stock(code, more.some((h) => h.code === code) ? { ...v, book: { ...b, names: { ...b.names, [code]: more.find((h) => h.code === code).name } } } : v, acct(code), late));
     const body = $('fx-today'), focused = body.contains(document.activeElement) ? document.activeElement.closest('[data-code]')?.dataset.code : null;
-    body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적은 수수료와 세금을 뺀 값이에요. 한투 관심종목의 등락률은 ‘어제보다’와 같아요.')] : [waiting()]));
+    body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적은 수수료와 세금을 뺀 값이에요. 한투 관심종목의 등락률은 ‘어제보다’와 같아요. 한투 앱이 ‘통합’이면 넥스트레이드 가격까지 섞여 한두 호가 다를 수 있어요. 주문은 KRX로 나가서 여기서는 KRX 가격을 써요.')] : [waiting()]));
     if (focused) body.querySelector(`[data-code="${focused}"]`)?.focus({ preventScroll: true });
     slip(on ? x : null);
     control(x);

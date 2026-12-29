@@ -98,3 +98,6 @@
 .fx-stat small { font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #fx-past .da-vs-table { font-size: .84rem; }
 .mix-name small b { white-space: nowrap; }
+
+#fx-slip td { padding-left: 8px; } #fx-slip td:first-child { padding-left: 0; } .fx-sub { display: block; color: var(--muted); font-size: .78rem; white-space: nowrap; }
+#fx-slip td:not(:first-child) { white-space: nowrap; } #fx-slip td:first-child { word-break: keep-all; }

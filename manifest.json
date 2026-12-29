@@ -1,8 +1,8 @@
 {
- "version": 520583,
- "built": "2026-12-28T12:23:10.680Z",
+ "version": 521406,
+ "built": "2026-12-29T02:06:42.735Z",
  "files": {
-  "core.js": "ea3ca1339634a5d1dd06d65a22ada63f154c832e6dc078670072706c6f57811f",
+  "core.js": "e6335287a0471c7deae3aff2218d6acf38d68562cbfdb6d5ebffb2ae8186e792",
   "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
   "web/alloc.js": "e87ed5f2bd24c38f61d10d9b95d41d70bc2b0e8bead02e2bc4ce57a7919d7be9",
   "web/app.js": "720cad91c6380cccd2c1330606198adc11078a1174a1fb5e99a5bc7ddf67f3b8",
@@ -10,9 +10,9 @@
   "web/chart.css": "3816aeca919080b1c8e959f314683df93d20c4ddccb9c56d4728ce6e26258b02",
   "web/chart.js": "3bcef8076c83b38b2a29979245efaad8bf6df6f0bda8968227f6efc8989fe22e",
   "web/core-lab.js": "b3e8ef3d148c2f31f6faf7238e58ba2daa472cf408b4edd9302bea2a977c8d78",
-  "web/daytrade.css": "7544cf03a8b59c4b90ddeafae9eca491c90ce135725c080ed33e8f8495a1b943",
+  "web/daytrade.css": "77a2b703e64ca0082cbb1f1a31758af26b183896b25ef5ab1dba24cf4df35f42",
   "web/devil.js": "f2187739aae81a63fdbb6828de55752e1029d1cc23a12bbdae5a4fdd685ccdc0",
-  "web/focus.js": "2240777821beb58525e98e7e5f12a4916fcde33cd5d4d00078617fae5610a1b1",
+  "web/focus.js": "f271937923f471896e11c5052cbd8fea388664b78badbbfea3d7d0ad57b5caef",
   "web/fx.js": "12087fd2e4425d3116eeacb2e0e24c767e486aef7a0ea81f439d1c59ece63451",
   "web/game.css": "b970366958d27b3eacbdca90112a9d7489bfe11616b888f17d307dbd24d83b05",
   "web/game.js": "3ee2a9a7b8cdb6d4e36a5baa5c01c7b02f96cb048c87a88977ca2c2fcb0b57f3",
@@ -35,8 +35,8 @@
   "web/stage.svg": "962acaedf889c37745576aa7b3dc7782fe9a86d980ce03792fd454152db3936a",
   "web/style.css": "2fa9d25d39e256fea5df4bf33eac1288378320020a984fb8c6d385f69e079336",
   "web/theme.js": "94b3fcb172493d64a7020fa8c4c987e8cfae80e88e0a7cab84ebfadd7bfd7ca6",
-  "web/trade.js": "3c17773f298cabfc417af91379fd8e099a24765e7c979ec8cbabd3c95037fb85",
-  "web/ui.js": "485450166caa0de159f34213337538336ef3b6820fdbd4620cf238342755da54",
+  "web/trade.js": "dbf6a3861735946ec8e0b6593d75e7ccc9932242705e9c38e8a5ea7a55f797b5",
+  "web/ui.js": "a4c4479d721f5f7680cc1152948e9251f0c6f3be1712876b5f0c2b8b2291cb93",
   "web/versus.js": "830c5f820dfc93430107d6aba57664c0d5e55bb2b23a1f22c405b49b3fe0ff96"
  }
 }

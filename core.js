@@ -616,7 +616,7 @@ __def("desk", function (module, exports, require, __dirname) {
 'use strict';
 // 주식 주문 데스크: top5(자동)와 직접 매매(사용자가 누른 주문)를 한 계좌에서 몫별로 나눠 적는다. 주력 ETF는 KisEngine이 맡는다.
 //  - 장부는 주문번호 기준: 어느 몫이 낸 주문인지 알고, 체결은 한투 체결통보(바로)와 주문내역 조회(1분마다 대조) 중 확실한 쪽으로 맞춘다.
-//  - top5: 신호가 나면 사고, 체결되면 +3% 지정가 매도를 한투에 걸어 둔다. 손절·11:00이면 그 주문을 취소 → 취소 확인(그 사이 체결 반영) → 남은 수량만 판다.
+//  - top5: 신호가 나면 사고, 체결되면 +3% 지정가 매도를 한투에 걸어 둔다. 손절·11:00이면 그 주문의 가격을 바로 낮춘다(정정 한 번). 정정이 거절되면 취소 → 확인(그 사이 체결 반영) → 남은 수량만 판다.
 //  - 직접: 사용자가 두 번 확인한 주문만 낸다. 자동 규칙은 직접 산 주식을 팔지 않는다(사용자가 누른 긴급 전량 매도만 예외).
 //  - 손절·청산 주문은 다른 조회보다 먼저 보낸다(kis.js urgent).
 const M = require('./market');
@@ -629,7 +629,7 @@ const MISMATCH_MS = 180e3;
 const MAX_BUYS = 40, MAX_SELLS = 200;
 const SLEEVE_STOP = 0.15;     // top5 몫 고점 대비 손실 한도
 const LATE_MIN = 5, BUY_TO = 9 * 60 + 31;   // 09:30까지 난 신호만, 늦어도 09:31까지 보낸다
-const LOST_SELL_MS = 30e3;    // 응답을 못 받은 매도가 이만큼 지나고 내역을 세 번 읽어도 없으면 접수 안 된 것으로 본다(손절을 오래 막지 않게)
+const LOST_SELL_MS = 30e3;    // 응답을 못 받은 매도가 이만큼 지나고 내역을 세 번 읽어도 없으면 접수 안 된 것으로 본다(손절을 오래 막지 않게). 정정은 원래 주문이 아직 살아 있을 때만
 const OPEN = 9 * 60, BUY_FROM = 9 * 60 + 1, END = 15 * 60 + 19, SETTLE = 15 * 60 + 40;
 const stockStep = (p) => (p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000);
 const up = (x) => { const s = stockStep(x); return Math.ceil(x / s - 1e-9) * s; };
@@ -731,12 +731,12 @@ class Desk {
   onNotice(n) {
     const o = this.s.orders[n.id];
     if (!o) {
+      if (this.s.intents.length) this.loose = [...this.loose.filter((x) => this.now() - x.at < 30e3), { ...n, at: this.now() }];   // 정정은 답보다 체결통보가 먼저 올 수 있다
       const own = Object.values(this.s.orders).find((x) => x.id === n.orig);
-      if (own) { this.#later(own.code, 0); return; }   // 정정·취소 통보
-      if (this.s.intents.length) this.loose = [...this.loose.filter((x) => this.now() - x.at < 30e3), { ...n, at: this.now() }];
+      if (own) this.#later(own.code, 0);   // 정정·취소 통보
       return;
     }
-    if (n.refused) { o.open = false; o.refused = true; }
+    if (n.refused) { o.open = false; o.refused = true; const p = this.s.orders[o.from]; if (p?.next === o.id) { delete p.next; p.open = p.filled < p.qty; p.noAmend = true; this.nextSync = 0; } }   // 정정이 거부되면 원래 주문이 살아 있다
     else if (n.filled && n.qty > 0 && n.price > 0) {
       // 같은 통보가 두 번 오면 한 번만 센다. 같은 초에 똑같은 체결이 정말 두 번이었다면 적게 세지만, 곧 조회로 맞춰진다(많이 세면 남의 주식을 팔 수 있다)
       const key = `${n.time}/${n.qty}/${n.price}`;
@@ -752,16 +752,17 @@ class Desk {
   }
 
   // ---- 주문 ----
-  async #place({ sleeve, code, side, qty, price, kind, ref = null }, { guard = () => true } = {}) {
+  async #place({ sleeve, code, side, qty, price, kind, ref = null, from = null }, { guard = () => true } = {}) {   // from: 이 주문을 정정해서 낸다
     const c = this.s.count, now = this.now();
     if (side === 'buy' && c.buys >= MAX_BUYS) throw bad('오늘 매수 주문 수 한도에 닿았어요.', 409);
     if (side === 'sell' && c.sells >= MAX_SELLS) throw bad('오늘 매도 주문 수 한도에 닿았어요.', 409);
     c[side === 'buy' ? 'buys' : 'sells']++;
-    const it = { key: `${now}-${++this.seqNo || (this.seqNo = 1)}`, sleeve, code, side, qty, price, kind, ref, at: now, known: this.seen || [] };
+    const it = { key: `${now}-${++this.seqNo || (this.seqNo = 1)}`, sleeve, code, side, qty, price, kind, ref, at: now, known: this.seen || [], ...(from ? { from } : {}) }, rank = kind === 'tp' ? 1 : 2;   // 여러 종목이 몰리면 사고파는 주문이 +3% 걸기보다 먼저
     this.s.intents.push(it);
     this.save(this.s);   // 보내기 전에 기록한다. 저장이 안 되면 예외가 나서 주문하지 않는다
     let id;
-    try { id = await this.broker.order({ side, code, qty, price }, () => { const go = guard(); if (go) it.at = this.now(); return go; }, true); }   // 주문은 늘 조회보다 먼저
+    const go = () => { const ok = guard(); if (ok) it.at = this.now(); return ok; };
+    try { id = from ? await this.broker.amend(this.s.orders[from], price, go, rank) : await this.broker.order({ side, code, qty, price }, go, rank); }
     catch (e) {
       if (!e.definite) { it.lost = true; this.nextSync = 0; this.save(this.s); this.#find(1500); throw e; }   // 접수됐을 수도 있다: 내역에서 찾는다
       this.s.intents = this.s.intents.filter((x) => x !== it);
@@ -774,7 +775,8 @@ class Desk {
   #find(ms) { try { this.later(() => { this.recheck().then(() => { if (this.s.intents.some((i) => i.lost)) this.#find(4000); }); }, ms); } catch { /* 다음 점검 때 */ } }
   #bind(it, id, raw) {
     this.s.intents = this.s.intents.filter((x) => x.key !== it.key);
-    const o = this.s.orders[id] = { id, sleeve: it.sleeve, code: it.code, side: it.side, qty: it.qty, price: it.price, kind: it.kind, ref: it.ref, at: it.at, filled: 0, amt: 0, open: true, ...(raw || {}) };
+    const o = this.s.orders[id] = { id, sleeve: it.sleeve, code: it.code, side: it.side, qty: it.qty, price: it.price, kind: it.kind, ref: it.ref, at: it.at, filled: 0, amt: 0, open: true, ...(it.from ? { from: it.from } : {}), ...(raw || {}) };
+    const old = this.s.orders[it.from]; if (old) { old.open = false; old.next = id; }
     const mine = this.loose.filter((n) => n.id === id); this.loose = this.loose.filter((n) => n.id !== id);
     for (const n of mine) this.onNotice(n);
     this.save(this.s);
@@ -797,17 +799,24 @@ class Desk {
     for (const r of list) {
       let o = this.s.orders[r.id];
       if (!o) {   // 응답을 못 받은 주문 찾기: 보내기 전에 이미 있던 주문과는 잇지 않는다
-        const it = this.s.intents.find((i) => i.lost && i.code === r.code && i.side === r.side && i.qty === r.qty && !i.known.includes(r.id) && Date.parse(r.at) >= i.at - 60e3);
+        const it = this.s.intents.find((i) => i.lost && i.code === r.code && i.side === r.side && (i.from && r.orig ? r.orig === i.from : i.qty === r.qty && !r.orig) && !i.known.includes(r.id) && Date.parse(r.at) >= i.at - 60e3);
         if (!it) continue;
         o = this.#bind(it, r.id, { rawId: r.rawId, branch: r.branch });
       }
+      if (o.from && r.qty > 0) o.qty = r.qty;   // 정정 직전에 일부가 팔렸으면 그만큼 적다
       Object.assign(o, { rawId: r.rawId, branch: r.branch, rq: r.filled, ra: r.filled * r.avgPrice, rAt: at });
       this.#apply(o);
-      if (!r.open && !(o.nq > r.filled && at - (o.nAt || 0) < 20e3)) o.open = false; else if (r.open && o.filled < o.qty && !o.refused) o.open = true;
+      if (!r.open && !(o.nq > r.filled && at - (o.nAt || 0) < 20e3)) o.open = false; else if (r.open && o.filled < o.qty && !o.refused && !o.next) o.open = true;
+    }
+    const row = new Map(list.map((r) => [r.id, r]));
+    for (const o of Object.values(this.s.orders)) {   // 정정 거부 통보를 놓쳤다: 새 주문은 안 살아 있고 원래 주문이 살아 있으면 되돌린다
+      const b = row.get(o.next); if (!o.next || !row.get(o.id)?.open || b?.open || b?.filled || at - (this.s.orders[o.next]?.at || 0) < (b ? 5e3 : 30e3)) continue;   // 새 주문이 내역에 늦게 뜰 수 있다
+      if (this.s.orders[o.next]) this.s.orders[o.next].open = false;
+      delete o.next; o.noAmend = true; o.open = o.filled < o.qty;
     }
     for (const o of Object.values(this.s.orders)) if (o.open && !this.seen.includes(o.id) && at - o.at > UNKNOWN_MS) o.open = false;   // 내역에 없는 주문
     for (const i of this.s.intents) if (i.lost) i.looks = (i.looks || 0) + 1;
-    this.s.intents = this.s.intents.filter((i) => !i.lost || !(at - i.at >= UNKNOWN_MS || (i.side === 'sell' && at - i.at >= LOST_SELL_MS && i.looks >= 3)));
+    this.s.intents = this.s.intents.filter((i) => !i.lost || !(at - i.at >= UNKNOWN_MS || (i.side === 'sell' && at - i.at >= LOST_SELL_MS && i.looks >= 3 && (!i.from || row.get(i.from)?.open))));
   }
   async #balance(opt = {}) {
     const bal = await this.broker.balance(opt), now = this.now(), s = this.s, core = new Set(this.engine?.coreCodes?.() || []);
@@ -927,11 +936,13 @@ class Desk {
         if (now - this.tpWait[code] < TP_GRACE) { this.#later(code, TP_GRACE - (now - this.tpWait[code]) + 50); return; }
       }
       const old = open.filter((o) => o.kind !== 'exit' || now - o.at >= EXIT_STALE);
-      if (old.length) { if (!await this.#cancel(old, true)) { this.#later(code, 1500); return; } this.save(s); }
+      const why = { why: exit.why || (s.halted ? '멈춤' : this.engine?.s?.liquidate ? '전량 매도' : '남은 주식 정리'), touch: exit.touch, at: exit.at, aim: exit.aim, src: exit.src }, one = open[0];
+      if (old.length === 1 && open.length === 1 && one.side === 'sell' && one.rawId && !one.noAmend && one.qty - one.filled === qty) return this.#exit('top5', code, qty, why, one);   // 걸어 둔 매도의 가격만 바로 낮춘다
+      if (old.length) { if (!await this.#cancel(old, 2)) { this.#later(code, 1500); return; } this.save(s); }
       if (this.open('top5', code).length) { this.#later(code, EXIT_STALE); return; }
       const left = this.qty('top5', code);
       if (!left) { delete this.exitTry[code]; return; }
-      return this.#exit('top5', code, left, { why: exit.why || (s.halted ? '멈춤' : this.engine?.s?.liquidate ? '전량 매도' : '남은 주식 정리'), touch: exit.touch, at: exit.at, aim: exit.aim, src: exit.src });
+      return this.#exit('top5', code, left, why);
     }
     delete this.tpWait[code];
     const buys = open.filter((o) => o.side === 'buy'), sells = open.filter((o) => o.side === 'sell');
@@ -971,20 +982,22 @@ class Desk {
     } catch (e) { if (!e.definite) throw e; this.error = `top5 매수 거절: ${e.message}`; this.buyFail[k] = { n: no.n + 1, at: this.now() + 4000 }; this.#later(code, 4100); }
   }
   // 파는 주문. 거절되면 잔고·주문을 새로 읽고(이미 팔렸으면 거기서 끝) 간격을 늘려 다시 낸다
-  async #exit(sleeve, code, qty, ref) {
+  async #exit(sleeve, code, qty, ref, from = null) {
     const x = this.exitTry[code] ||= { n: 0, at: 0 }, now = this.now();
     if (now < x.at) { this.#later(code, x.at - now + 50); return; }
     const px = await this.price(code) || this.px?.[code];
     if (!px) { this.error = `${this.names(code) || code}: 가격을 못 받아 다시 시도해요.`; x.at = now + 3000; this.#later(code, 3050); return; }
     let same = true;
+    if (from && sellPx(px, x.n) === from.price) { this.nextSync = 0; this.#later(code, EXIT_STALE + 50); return; }   // 바꿀 가격이 없으면 그대로 기다린다(하루 매도 수를 아낀다)
     try {
-      await this.#place({ sleeve, code, side: 'sell', qty, price: sellPx(px, x.n), kind: 'exit', ref: { ...ref, touch: ref.touch || px, at: ref.at || now } },
-        { guard: () => (same = this.qty(sleeve, code) === qty && !this.open(sleeve, code).some((o) => o.side === 'sell')) });   // 줄 서는 사이 체결이 더 들어왔으면 다시 센다
+      await this.#place({ sleeve, code, side: 'sell', qty, price: sellPx(px, x.n), kind: 'exit', ref: { ...ref, touch: ref.touch || px, at: ref.at || now }, from: from?.id },
+        { guard: () => (same = this.qty(sleeve, code) === qty && (!from || from.open) && !this.open(sleeve, code).some((o) => o.side === 'sell' && o !== from)) });   // 줄 서는 사이 체결이 더 들어왔으면 다시 센다
       x.n++;
       if (!this.noticeOn()) { this.nextSync = 0; }
       this.#later(code, EXIT_STALE + 50);
     } catch (e) {
       if (!same) { this.#later(code, 50); return; }
+      if (from && e.definite) { from.noAmend = true; this.error = `매도 정정 거절: ${e.message}`; this.#later(code, 0); return; }   // 취소하고 새로 파는 길로
       x.n++; x.at = this.now() + Math.min(60e3, 2000 * 2 ** Math.min(5, x.n));
       this.error = `매도 거절: ${e.message}`;
       if (x.n === 3) this.notify('top5 매도 확인 필요', `${this.names(code) || code} 매도가 계속 거절돼요: ${e.message}. 잔고를 확인하며 다시 시도합니다.`);
@@ -995,7 +1008,7 @@ class Desk {
   }
   async #liqDirect(code) {
     const open = this.open('direct', code).filter((o) => o.kind !== 'exit' || this.now() - o.at >= EXIT_STALE);
-    if (open.length && !await this.#cancel(open, true)) return;
+    if (open.length && !await this.#cancel(open, 2)) return;
     const q = this.qty('direct', code);
     if (q && !this.open('direct', code).length && !this.s.intents.some((i) => i.code === code)) await this.#exit('direct', code, q, { why: '긴급정지' });
   }
@@ -2957,11 +2970,11 @@ class Kis {
   }
   // 모의투자는 호출 제한이 낮아 간격을 둔다.
   // 주력 엔진과 단타 주문기가 같이 부르므로 한 줄로 세워 간격을 지킨다.
-  // urgent(손절·청산)는 기다리는 조회보다 먼저 나간다. 간격은 줄을 서기 전에 기다려, 그 사이 들어온 급한 주문이 앞선다.
+  // urgent: 2 팔기·사기 → 1(true) +3% 걸기·다시 확인 → 0 보통 조회 순으로 먼저 나간다. 간격은 줄을 서기 전에 기다려, 그 사이 들어온 급한 주문이 앞선다.
   #request(path, init, guard, urgent = false) {
     return new Promise((ok, no) => {
-      const job = { path, init, guard, urgent, ok, no }, at = this.jobs.findIndex((j) => !j.urgent);
-      if (urgent && at >= 0) this.jobs.splice(at, 0, job); else this.jobs.push(job);
+      const job = { path, init, guard, urgent, ok, no }, at = this.jobs.findIndex((j) => +j.urgent < +urgent);
+      if (at >= 0) this.jobs.splice(at, 0, job); else this.jobs.push(job);
       this.#drain();
     });
   }
@@ -3115,7 +3128,7 @@ class Kis {
         ORD_GNO_BRNO: '', ODNO: '', INQR_DVSN_1: '', CTX_AREA_FK100: fk, CTX_AREA_NK100: nk, EXCG_ID_DVSN_CD: 'KRX' }, cont, urgent);
       for (const o of body.output1 || []) {
         const t = String(o.ord_tmd).padStart(6, '0'), remain = num(o.rmn_qty, '잔여수량');
-        out.push({ id: plainId(o.odno), rawId: o.odno, branch: o.ord_gno_brno, code: o.pdno, side: o.sll_buy_dvsn_cd === '01' ? 'sell' : 'buy', qty: num(o.ord_qty, '주문수량'),
+        out.push({ id: plainId(o.odno), orig: o.orgn_odno === o.odno ? '' : plainId(o.orgn_odno || ''), rawId: o.odno, branch: o.ord_gno_brno, code: o.pdno, side: o.sll_buy_dvsn_cd === '01' ? 'sell' : 'buy', qty: num(o.ord_qty, '주문수량'),
           filled: num(o.tot_ccld_qty, '체결수량'), avgPrice: num(o.avg_prvs, '체결가'), remain, open: remain > 0 && o.cncl_yn !== 'Y',
           at: `${day}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}+09:00` });
       }
@@ -3136,6 +3149,18 @@ class Kis {
     if (this.sent.size > 300) this.sent.clear();
     this.sent.set(id, { rawId: body.output.ODNO, branch: body.output.KRX_FWDG_ORD_ORGNO });
     return id;
+  }
+  // 정정: 남은 수량 전부의 가격만 바꾼다. 취소 → 확인 → 새 주문(3번)을 한 번에 끝낸다. 새 주문번호를 돌려준다
+  async amend(o, price, guard, urgent = false) {
+    if (!Number.isInteger(price) || price <= 0) throw definite('잘못된 주문');
+    this.cache.clear();
+    const { output = {} } = await this.#post('/uapi/domestic-stock/v1/trading/order-rvsecncl', 'VTTC0013U', {
+      ...this.#acct, KRX_FWDG_ORD_ORGNO: o.branch, ORGN_ODNO: o.rawId, ORD_DVSN: '00', RVSE_CNCL_DVSN_CD: '01', ORD_QTY: '0', ORD_UNPR: String(price), QTY_ALL_ORD_YN: 'Y', EXCG_ID_DVSN_CD: 'KRX' }, guard, urgent);
+    this.cache.clear();
+    const raw = output.ODNO || output.odno;
+    if (!raw) throw new Error('정정 주문번호를 받지 못했습니다.');
+    this.sent.set(plainId(raw), { rawId: raw, branch: output.KRX_FWDG_ORD_ORGNO || output.krx_fwdg_ord_orgno || o.branch });
+    return plainId(raw);
   }
   cancel(o, urgent = false) {
     this.cache.clear();
@@ -5047,7 +5072,7 @@ function init(opts = {}) {
     // 한투 실시간. opts.ws가 없는 옛 앱에서는 send가 없어 REST 현재가로만 돈다
     live = new KisLive({ approval: () => broker.approval(), minutes: (c, d, h) => broker.todayMinutes(c, d, h), htsId: k.htsId, send: opts.ws ? ({ id, ...r }) => __push({ type: 'ws', conn: id, ...r }) : null,
       onTick, onNotice: (n) => desk?.onNotice(n), onReady: () => { desk?.recheck(); } });   // 끊긴 사이 온 체결을 놓쳤을 수 있다
-    if (focusBook) desk = new Desk({ broker, engine, follow: focusBook, price: priceOf, live: (c) => live.price(c)?.c ?? null, noticeOn: () => live.noticeOn, names: nameFor, shares: alloc.cur,
+    if (focusBook) desk = new Desk({ broker, engine, follow: focusBook, price: (c) => priceOf(c, 2), live: (c) => live.price(c)?.c ?? null, noticeOn: () => live.noticeOn, names: nameFor, shares: alloc.cur,
       state: readJson(F.desk), old: readJson(F.focusExec), save: (s) => writeJson(F.desk, s), notify: (title, text) => notify({ title, text }) });
     engine.sideLeft = () => (desk ? desk.left() : 0);
   }
@@ -5060,15 +5085,15 @@ function init(opts = {}) {
 }
 
 // 지금 가격: 한투 실시간 → 끊겼으면 한투 REST 현재가. 다른 곳 시세로는 판단하지 않는다
-async function priceOf(code) { return live?.price(code)?.c ?? (await quoteOf(code))?.c ?? null; }
+async function priceOf(code, rank = 0) { return live?.price(code)?.c ?? (await quoteOf(code, rank))?.c ?? null; }   // rank: 주문하려고 묻는 가격은 먼저
 const restQ = new Map();   // code → { at, q, busy } (REST 현재가는 3초 동안 같이 쓴다)
-async function quoteOf(code) {
+async function quoteOf(code, rank = 0) {
   const p = live?.price(code);
   if (p) return p;
   if (!engine?.broker?.quote) return null;
   const x = restQ.get(code) || {}; restQ.set(code, x);
   if (x.q && Date.now() - x.at < 3000) return x.q;
-  x.busy ||= engine.broker.quote(code).then((q) => { x.q = { ...q, at: Date.now(), src: 'rest' }; x.at = Date.now(); return x.q; }).finally(() => { x.busy = null; });
+  x.busy ||= engine.broker.quote(code, rank).then((q) => { x.q = { ...q, at: Date.now(), src: 'rest' }; x.at = Date.now(); return x.q; }).finally(() => { x.busy = null; });
   return x.busy;
 }
 let nameMap = null;
@@ -5112,8 +5137,8 @@ function makeFocus() {
     },
     universe: () => readJson(F.universe)?.stocks || require('./universe.json').stocks,
     bars: (code) => live.bars(code),
-    price: priceOf,
-    snap: quoteOf,
+    price: (c) => priceOf(c),
+    snap: (c) => quoteOf(c),
     state: readJson(F.focus), save: (s) => writeJson(F.focus, s),
   });
 }
