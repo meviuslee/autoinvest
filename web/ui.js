@@ -9,9 +9,16 @@
   const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
   const swon = (v) => Number.isFinite(v) ? `${sign(Math.round(v))}${num(Math.abs(v))}원` : '—';
   const pct = (v) => Number.isFinite(v) ? `${sign(v)}${(Math.abs(v) * 100).toFixed(2)}%` : '—';
-  // 몫의 하루 손익(원): 넣고 뺀 돈은 뺀다
-  const dayWon = (d) => (d?.start > 0 && Number.isFinite(d.end) ? d.end - (d.in || 0) - d.start : null);
-  const dayRet = (d) => (Number.isFinite(d?.ret) ? d.ret : d?.start > 0 && Number.isFinite(d.end) ? (d.end - (d.in || 0)) / d.start - 1 : null);
+  // 몫의 하루 손익(원): 넣고 뺀 돈은 뺀다. 수수료·세금(fee)은 빼기 전 값으로 되돌린다
+  const dayWon = (d) => (d?.start > 0 && Number.isFinite(d.end) ? Math.round(d.end - (d.in || 0) - d.start + (d.fee || 0)) : null);
+  const dayRet = (d) => { const r = Number.isFinite(d?.ret) ? d.ret : d?.start > 0 && Number.isFinite(d.end) ? (d.end - (d.in || 0)) / d.start - 1 : null, cap = (d?.start || 0) + (d?.in || 0); return r === null ? null : r + (cap > 0 ? (d.fee || 0) / cap : 0); };
+  // 수수료·세금 한 줄: 위 금액과 %에서 빼지 않았다는 것과, 빼면 얼마인지
+  const fees = (box, x) => {
+    const f = x?.today?.fee || 0, all = x?.fees || 0; box.hidden = !(all > 0); if (box.hidden) return;
+    const w = dayWon(x.today), row = (k, fee, net) => `${k} 수수료·세금 ${won(fee)}${Number.isFinite(net) ? ` → 빼면 ${swon(net)}` : ''}`;
+    const t = [...(f > 0 ? [row(x.today.day === today() ? '오늘' : x.today.day.slice(5).replace('-', '.'), Math.round(f), w === null ? null : w - Math.round(f))] : []), row('누적', all, x.won)].join('\n');
+    if (box.textContent !== t) box.textContent = t;
+  };
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
   const kst = () => new Date(Date.now() + 9 * 3600e3);
   const today = () => kst().toISOString().slice(0, 10);
@@ -163,7 +170,7 @@
     }
     return out;
   }
-  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, brk, pull, view, focus: null, now: 'top5' };
+  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, fees, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, brk, pull, view, focus: null, now: 'top5' };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(b.dataset.view, !b.classList.contains('dt-view')); });
   document.addEventListener('DOMContentLoaded', () => { let v; try { v = localStorage.getItem('dt-view'); } catch { /* 저장이 막힌 환경 */ } view(v); pull(); });
 })();

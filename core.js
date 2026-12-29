@@ -714,6 +714,20 @@ class Desk {
     this.s = state && state.v === 1 ? state : this.#migrate(old);
     for (const i of this.s.intents) i.lost = true;   // 보내던 중에 꺼졌다: 내역에서 찾는다
     this.busy = new Map(); this.loose = []; this.tpWait = {}; this.exitTry = {}; this.nextSync = 0; this.synced = false; this.errors = 0;
+    this.#seedFees();
+  }
+  // 수수료·세금은 손익에서 빼지 않고 따로 보여 준다(사용자 결정 2026-12-29). 돈 계산(cash·nav)은 그대로 뺀 값이고, 여기서는 쓴 비용만 센다
+  // fees 처음부터 낸 돈, feeR 그날 몫에 대한 비율의 합(수익률에 되돌려 더할 값), today.fee·days[].fee 그날 낸 돈
+  #seedFees() {
+    for (const [k, L] of Object.entries(this.s.sleeves)) {
+      if (L.fees !== undefined) continue;
+      L.fees = 0; L.feeR = 0;
+      for (const f of this.s.fills) if ((f.sleeve || 'top5') === k) this.#addFee(L, f.day, f.side, (f.qty || 0) * (f.avg || f.price || 0));
+    }
+  }
+  #addFee(L, day, side, amt) {
+    const fee = amt * (side === 'buy' ? FEE : FEE + TAX), d = L.today?.day === day ? L.today : L.days.find((x) => x.day === day), cap = d ? (d.start || 0) + (d.in || 0) : 0;
+    L.fees += fee; if (d) d.fee = (d.fee || 0) + fee; if (cap > 0) L.feeR += fee / cap;
   }
   // 2.9까지의 top5 장부(focus-exec.json)를 이어받는다. 그때 들고 있던 주식은 첫 잔고에서 넘겨받는다
   #migrate(old) {
@@ -761,6 +775,7 @@ class Desk {
     const L = this.s.sleeves[o.sleeve], p = L.pos[o.code] ||= { qty: 0, cost: 0 };
     if (o.side === 'buy') { p.qty += dq; p.cost += da; if (L.cash !== null) L.cash -= da * (1 + FEE); }
     else { const avg = dq < 0 && o.basis ? o.basis : p.qty ? p.cost / p.qty : 0; o.basis ??= avg; p.qty -= dq; p.cost -= avg * dq; if (L.cash !== null) L.cash += da * (1 - FEE - TAX); }
+    if (L.cash !== null) this.#addFee(L, this.s.day, o.side, da);
     if (p.qty <= 0) delete L.pos[o.code];
     o.filled = q; o.amt = amt;
     if (q >= o.qty) o.open = false;
@@ -920,7 +935,7 @@ class Desk {
       const pre = Math.round(this.value(k));
       L.pnl += (this.nav(k) - L.nav) * L.units;
       if (L.today?.day !== day) {   // 하루의 시작은 전날 마지막 평가액: 밤사이 오르내린 것도 그날 손익이다
-        if (L.today) L.days = [...L.days, { day: L.today.day, start: L.today.start, end: L.today.end ?? L.today.start, in: L.today.in || 0, ...(Number.isFinite(L.today.ret) ? { ret: L.today.ret } : {}) }].slice(-250);
+        if (L.today) L.days = [...L.days, { day: L.today.day, start: L.today.start, end: L.today.end ?? L.today.start, in: L.today.in || 0, ...(L.today.fee && { fee: L.today.fee }), ...(Number.isFinite(L.today.ret) ? { ret: L.today.ret } : {}) }].slice(-250);
         L.today = { day, start: L.today ? L.today.end ?? L.today.start : pre, in: 0, nav0: L.nav };   // 하루 수익률은 기준가로: 비율을 바꾼 날에도 맞는다
       }
       const due = L.cash === null || L.share !== share || L.on !== day || s.rebase;
@@ -1163,10 +1178,10 @@ class Desk {
     const s = this.s;
     const one = (k) => {
       const L = s.sleeves[k], nav = this.nav(k), v = Math.round(this.value(k));
-      return { share: this.shares[k] || 0, cash: L.cash === null ? null : Math.round(L.cash), free: Math.floor(this.free(k)), value: v, start: L.cash === null ? null : L.units, ret: L.cash === null ? null : nav - 1, won: L.cash === null ? null : Math.round(L.pnl + (nav - L.nav) * L.units), drawdown: L.cash === null ? null : Math.min(0, nav / Math.max(L.peakNav || nav, nav) - 1),
+      return { share: this.shares[k] || 0, cash: L.cash === null ? null : Math.round(L.cash), free: Math.floor(this.free(k)), value: v, start: L.cash === null ? null : L.units, ret: L.cash === null ? null : nav - 1, won: L.cash === null ? null : Math.round(L.pnl + (nav - L.nav) * L.units), fees: Math.round(L.fees), feeR: L.feeR, drawdown: L.cash === null ? null : Math.min(0, nav / Math.max(L.peakNav || nav, nav) - 1),
         held: Object.entries(L.pos).map(([code, p]) => ({ code, name: this.names(code) || code, qty: p.qty, avgPrice: p.cost / p.qty, price: this.#px(code) || p.cost / p.qty })),
         open: this.open(k).map((o) => ({ id: o.id, code: o.code, name: this.names(o.code) || o.code, side: o.side, qty: o.qty, filled: o.filled, price: o.price, kind: o.kind, at: M.isoKst(o.at) })),
-        today: L.today ? { ...L.today, end: L.cash === null ? L.today.end : v, ...(L.cash !== null && L.today.nav0 > 0 ? { ret: nav / L.today.nav0 - 1 } : {}) } : null, days: L.days.slice(-60), fills: s.fills.filter((f) => (f.sleeve || 'top5') === k).slice(0, 60) };
+        today: L.today ? { ...L.today, end: L.cash === null ? L.today.end : v, ...(L.cash !== null && L.today.nav0 > 0 ? { ret: nav / L.today.nav0 - 1 } : {}) } : null, days: L.days.slice(-60), fills: s.fills.filter((f) => (f.sleeve || 'top5') === k).slice(0, 60).map((f) => (f.pnl == null ? f : { ...f, gross: Math.round(f.pnl + f.qty * (f.avg || f.price) * (FEE + TAX) + (f.cost ? f.cost - f.cost / (1 + FEE) : 0)) })) };
     };
     return { ...one('top5'), gains: this.gains(), stop: SLEEVE_STOP, halted: s.halted, paused: s.paused, error: this.error || null, why: this.why || null, updatedAt: this.updatedAt || null, slip: s.slip.slice(0, 60),
       direct: one('direct'), foreign: Object.entries(this.foreign || {}).map(([code, qty]) => ({ code, name: this.names(code) || code, qty })) };

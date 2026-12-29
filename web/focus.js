@@ -133,7 +133,8 @@
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
     const now = on ? UI.dayRet(days.find((d) => d.day === x.today?.day)) : null;
     const stat = (k, t, c, w) => { const d = el('div', 'fx-stat'); d.append(el('span', '', k), el('strong', c || '', t)); if (Number.isFinite(w)) d.append(el('small', c || '', swon(w))); return d; };
-    $('fx-sum').replaceChildren(stat('평가금액', on && x.start !== null ? won(x.value) : '—'), stat(dayName(on && x.today?.day), pct(now), tone(now), on ? UI.dayWon(x.today) : null), stat('누적', on ? pct(x.ret) : '—', on ? tone(x.ret) : '', on ? x.won : null));
+    $('fx-sum').replaceChildren(stat('평가금액', on && x.start !== null ? won(x.value) : '—'), stat(dayName(on && x.today?.day), pct(now), tone(now), on ? UI.dayWon(x.today) : null), stat('누적', on ? pct(x.ret + (x.feeR || 0)) : '—', on ? tone(x.ret + (x.feeR || 0)) : '', on && Number.isFinite(x.won) ? x.won + (x.fees || 0) : null));
+    UI.fees($('fx-fee'), on ? x : null);
     if (window.Devil) { const mood = !Number.isFinite(now) ? 'sleep' : now > 0.002 ? 'happy' : now < -0.002 ? 'cry' : 'calm', f = $('fx-face'); if (f.dataset.mood !== mood) { f.dataset.mood = mood; f.innerHTML = Devil.svg(mood, '단타 오늘 기분'); } }
     const basis = $('fx-basis');
     basis.textContent = pl ? `오늘의 후보 · 브리프 추천 ${pl.picks.length}종목${` · 위에서부터 ${b.rules?.n || 10}종목까지`}`
@@ -147,7 +148,7 @@
     const more = (x?.held || []).filter((h) => !(b.codes || []).includes(h.code));   // 전날 못 판 것
     for (const code of [...(b.codes || []), ...more.map((h) => h.code)]) list.append(stock(code, more.some((h) => h.code === code) ? { ...v, book: { ...b, names: { ...b.names, [code]: more.find((h) => h.code === code).name } } } : v, acct(code), late));
     const body = $('fx-today'), focused = body.contains(document.activeElement) ? document.activeElement.closest('[data-code]')?.dataset.code : null;
-    body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적은 수수료와 세금을 뺀 값이에요. ‘어제보다’는 증권사 앱의 등락률과 같아요. 증권사 앱이 ‘통합’ 시세면 넥스트레이드 가격까지 섞여 한두 호가 다를 수 있어요. 여기서는 KRX 가격을 써요.')] : [waiting()]));
+    body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적도 빼기 전이고, 수수료·세금은 따로 적어요. ‘어제보다’는 증권사 앱의 등락률과 같아요. 증권사 앱이 ‘통합’ 시세면 넥스트레이드 가격까지 섞여 한두 호가 다를 수 있어요. 여기서는 KRX 가격을 써요.')] : [waiting()]));
     const skip = Object.entries(pl ? {} : b.skip || {});
     if (skip.length) body.append(el('p', 'muted small', `빼 둔 종목: ${skip.map(([c, t]) => `${b.names?.[c] || c}(${t})`).join(', ')}`));
     rules(b); ranks(b);

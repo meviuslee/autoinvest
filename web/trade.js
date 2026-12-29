@@ -81,7 +81,8 @@
     const zero = !(d.share > 0) && !d.held.length && !d.open.length;
     $('tr-zero').hidden = !zero;
     const stat = (k, t, c, w) => { const n = el('div', 'fx-stat'); n.append(el('span', '', k), el('strong', c || '', t)); if (Number.isFinite(w)) n.append(el('small', c || '', swon(w))); return n; };
-    $('dv-sum').replaceChildren(stat('평가금액', won(d.value)), stat('쓸 수 있는 돈', won(d.free)), stat('누적', d.share > 0 || d.fills.length ? pct(d.ret) : '—', tone(d.ret), d.won));
+    $('dv-sum').replaceChildren(stat('평가금액', won(d.value)), stat('쓸 수 있는 돈', won(d.free)), stat('누적', d.share > 0 || d.fills.length ? pct(d.ret + (d.feeR || 0)) : '—', tone(d.ret + (d.feeR || 0)), Number.isFinite(d.won) ? d.won + (d.fees || 0) : null));
+    UI.fees($('dv-fee'), d);
     for (const h of [...d.held, ...d.open]) names[h.code] = h.name;
     const held = d.held.map((h) => {
       const now = v.quotes?.items?.[h.code]?.c ?? h.price, r = now / h.avgPrice - 1, li = el('li'), b = el('button', 'fx-sell', '팔기'); b.type = 'button';
@@ -99,7 +100,7 @@
     $('dv-held').replaceChildren(list(held, '직접 산 종목이 없어요.'));
     $('dv-open-wrap').hidden = !open.length; $('dv-open').replaceChildren(list(open, ''));
     $('dv-fills').replaceChildren(list(d.fills.slice(0, 20).map((f) => {
-      const li = el('li'); li.append(el('span', 'fx-name', `${names[f.code] || f.name || f.code} ${f.side === 'buy' ? '매수' : '매도'}`), el('span', 'fx-r ' + tone(f.pnl), Number.isFinite(f.pnl) ? swon(f.pnl) : ''), el('span', 'fx-from', `${f.day.slice(5).replace('-', '.')} ${f.at.slice(11, 16)}`), el('span', 'fx-state muted', `${num(f.qty)}주 · ${won(f.price)}`)); return li;
+      const li = el('li'); li.append(el('span', 'fx-name', `${names[f.code] || f.name || f.code} ${f.side === 'buy' ? '매수' : '매도'}`), el('span', 'fx-r ' + tone(f.gross ?? f.pnl), Number.isFinite(f.pnl) ? swon(f.gross ?? f.pnl) : ''), el('span', 'fx-from', `${f.day.slice(5).replace('-', '.')} ${f.at.slice(11, 16)}`), el('span', 'fx-state muted', `${num(f.qty)}주 · ${won(f.price)}`)); return li;
     }), '아직 거래가 없어요.'));
     const alien = v.exec.foreign || []; $('dv-alien').hidden = !alien.length;
     $('dv-alien').textContent = alien.length ? `앱 밖에서 산 종목도 있어요: ${alien.map((x) => `${x.name} ${num(x.qty)}주`).join(', ')}. 앱은 이 종목을 사고팔지 않아요.` : '';

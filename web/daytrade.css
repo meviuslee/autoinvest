@@ -122,3 +122,5 @@
 .rp-cmp th, .rp-cmp td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 600; }
 .rp-cmp th:first-child { text-align: left; }
 .rp-cmp tr:first-child th { color: var(--muted); font-size: .8rem; }
+.fx-fee { white-space: pre-line; margin: 8px 2px 0; color: var(--muted); font-size: .8rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.fx-fee[hidden] { display: none; }

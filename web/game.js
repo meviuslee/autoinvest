@@ -100,7 +100,7 @@
   function quests() {
     const day = today(), m = mins(), x = UI.focus?.exec, b = window.Brief, off = !x || x.off, stopped = x?.halted || x?.paused;
     const mine = (x?.fills || []).filter((f) => f.day === day && f.qty > 0), n = new Set(mine.filter((f) => f.side === 'buy').map((f) => f.code)).size, held = (x?.held || []).length;
-    const sold = mine.filter((f) => f.side === 'sell' && Number.isFinite(f.pnl)), won = sold.reduce((a, f) => a + f.pnl, 0);
+    const sold = mine.filter((f) => f.side === 'sell' && Number.isFinite(f.pnl)), won = sold.reduce((a, f) => a + (f.gross ?? f.pnl), 0);
     return [
       ['모닝 브리프 받기', 'report', ...(b === undefined ? ['wait', '확인하는 중'] : b?.day === day ? ['done', `후보 ${b.picks?.length || 0}종목`] : m < 535 ? ['wait', '07:30쯤'] : ['skip', '오늘은 안 왔어요'])],
       ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 550 ? ['wait', '09:10~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
