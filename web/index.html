@@ -263,7 +263,7 @@
 
     <section id="daytrade" class="panel" aria-label="매매" hidden>
       <div class="dt-views" role="tablist" aria-label="매매 화면">
-        <button type="button" class="dt-view" role="tab" data-view="top5"><span>단타</span><small>자동 · 오전만</small></button>
+        <button type="button" class="dt-view" role="tab" data-view="top5"><span>단타</span><small>자동 · 하루 안에</small></button>
         <button type="button" class="dt-view" role="tab" data-view="direct"><span>직접 매매</span><small>내가 사고팔기</small></button>
         <button type="button" class="dt-view" role="tab" data-view="ratio"><span>비율·규칙</span><small>내가 정하기</small></button>
       </div>
@@ -355,6 +355,11 @@
       </article>
       <article class="card" id="dr-card" hidden>
         <div class="section-head"><h2 data-q="rules">단타 규칙</h2><button type="button" id="dr-def" class="text-button" hidden>기본값으로</button></div>
+        <p class="dr-label" id="dr-src-label">무엇을 살까요</p>
+        <div class="segments dr-shape" id="dr-src" role="group" aria-labelledby="dr-src-label"></div>
+        <p id="dr-src-note" class="muted small"></p>
+        <p class="dr-label">언제 사고팔까요</p>
+        <div id="dr-times"></div>
         <p class="dr-label" id="dr-shape-label">돈을 어떻게 나눌까요</p>
         <div class="segments dr-shape" id="dr-shape" role="group" aria-labelledby="dr-shape-label"></div>
         <div id="dr-steps"></div>
@@ -364,7 +369,7 @@
         <p id="dr-when" class="muted small"></p>
         <button type="button" id="dr-go" class="primary full"></button>
         <details class="fx-more" id="dr-hist" hidden><summary>바꾼 기록</summary><ul class="al-hist"></ul></details>
-        <p class="fine">사는 시간(09:01~09:30, 오르는 종목만)과 11:00 정리, 단타 몫이 15% 줄면 멈추는 안전장치는 바꿀 수 없어요.</p>
+        <p class="fine">오르는 종목만 사는 조건과 단타 몫이 15% 줄면 멈추는 안전장치는 바꿀 수 없어요. 종목은 어떤 시간을 골라도 09:01에 정해요.</p>
       </article>
       <article class="card" id="ar-card" hidden>
         <div class="section-head"><h2 data-q="change">바꾼 결과</h2></div>

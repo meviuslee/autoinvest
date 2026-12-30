@@ -537,7 +537,7 @@
         bar.setAttribute('aria-hidden', 'true');
         const gap = finite(item.targetWeight) ? (item.weight - item.targetWeight) * 100 : NaN;
         article.append(bar, pair(node('span', 'wt-note', !finite(gap) ? '' : Math.abs(gap) < 0.05 ? '목표 비중과 같아요' : `목표보다 ${Math.abs(gap).toFixed(1)}%p ${gap > 0 ? '높아요' : '낮아요'}`), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
-      } else article.append(pair(node('span', 'wt-note', role === 'direct' ? '내가 직접 산 종목이에요. 자동 매매가 팔지 않아요' : role ? '오전에만 사고파는 종목이라 목표 비중이 없어요' : '비중을 아직 계산하지 못했어요'), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
+      } else article.append(pair(node('span', 'wt-note', role === 'direct' ? '내가 직접 산 종목이에요. 자동 매매가 팔지 않아요' : role ? '하루 안에 사고파는 종목이라 목표 비중이 없어요' : '비중을 아직 계산하지 못했어요'), node('span', 'pi-hint', '상품 설명 ›'), 'item-line hold-foot'));
       return article;
     });
     $('holding-list').replaceChildren(...(holdingNodes.length ? holdingNodes : [empty('보유 중인 종목이 없어요.')]));
@@ -568,7 +568,7 @@
   }
   // 새 체결이 생겼는지. 나눠 체결되면 앞에 있던 줄의 수량과 손익도 바뀌므로 최근 것을 모두 본다
   const fillsKey = () => { const x = UI.focus?.exec; return [...list(x?.fills), ...list(x?.direct?.fills)].map(f => `${f.day}-${f.id}-${f.qty}-${f.pnl}`).join(); };
-  const FILL_KIND = { tp: '익절', buy: '상승 신호에 매수', manual: '내가 낸 주문' }, FILL_WHY = { 손절: '손절', 시간: '11:00 정리', 멈춤: '멈춰서 매도', '남은 주식 정리': '남은 주식 정리', '전량 매도': '전량 매도', 긴급정지: '긴급정지로 매도' };
+  const FILL_KIND = { tp: '익절', buy: '상승 신호에 매수', manual: '내가 낸 주문' }, FILL_WHY = { 손절: '손절', 시간: '정해 둔 시간에 정리', 멈춤: '멈춰서 매도', '남은 주식 정리': '남은 주식 정리', '전량 매도': '전량 매도', 긴급정지: '긴급정지로 매도' };
   function historyRows() {
     const seen = new Set();
     const short = dayFills.filter(f => f.qty > 0).map(f => { seen.add(`${f.day}-${f.id}`); return { ...f, sleeve: f.sleeve || 'top5', reason: FILL_KIND[f.kind] || FILL_WHY[f.why] || f.why || '' }; });
@@ -623,7 +623,7 @@
         shown += rows.length;
       }
     }
-    const none = { events: '아직 알림이나 오류 기록이 없어요.', top5: '아직 단타로 사고판 기록이 없어요. 평일 오전에 쌓여요.', direct: '아직 직접 사고판 기록이 없어요.' };
+    const none = { events: '아직 알림이나 오류 기록이 없어요.', top5: '아직 단타로 사고판 기록이 없어요. 평일에 쌓여요.', direct: '아직 직접 사고판 기록이 없어요.' };
     $('history-list').replaceChildren(...(nodes.length ? nodes : [empty(none[historyType] || '아직 체결된 거래가 없어요.')]));
     show('more-history', entries.length > historyLimit);
     text('history-note', historyType === 'events' ? '' : '매도 옆 금액은 수수료와 세금을 뺀 손익이에요. 장타는 손익을 따로 재지 않고 보유 탭에서 보여 줘요.');

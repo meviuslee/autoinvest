@@ -7,8 +7,9 @@
   const hm = (t) => t ? `${t.slice(0, 2)}:${t.slice(2)}` : '';
   const dayName = (d) => !d || d === today() ? '오늘' : d.slice(5).replace('-', '.');   // 쉬는 날에는 마지막 거래일 날짜로 부른다
 
+  const R = () => UI.focus?.book?.rules || {}, FR = () => R().from || '09:01', TO = () => R().to || '09:30', EX = () => R().exit || '11:00', min = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
   function stateOf(p, late, alt, q) {
-    if (!p) return [late ? (alt?.plain ? '안 삼 · 상승 신호 없음' : '안 삼') : '09:30까지 상승 신호 기다리는 중', 'muted'];
+    if (!p) return [late ? (alt?.plain ? '안 삼 · 상승 신호 없음' : '안 삼') : mins() < min(FR()) ? `${FR()}부터 확인` : `${TO()}까지 상승 신호 기다리는 중`, 'muted'];
     if (p.missed || p.exit && !q.real) return ['못 삼', 'muted'];
     if (p.exit && q.held) return [`${hm(p.exitT)} ${p.why} · 파는 중`, tone(p.r)];
     if (p.exit) return [`${hm(p.t)} 매수 → ${hm(p.exitT)} ${p.why}`, tone(p.r)];
@@ -33,7 +34,7 @@
     }
     if (p?.missed) li.append(el('span', 'fx-alt', p.missed));
     if (bars.length > 1) {
-      const shown = p?.exit || late ? bars.filter((x) => x[0] <= '1110') : bars.slice(-130), lines = [], marks = [];
+      const shown = p?.exit || late ? bars.filter((x) => x[0] <= EX().replace(':', '').replace(/00$/, '10').replace(/30$/, '40')) : bars.slice(-130), lines = [], marks = [];
       if (p && q.real) {
         lines.push({ y: base, text: '산 가격', cls: 'base' });
         if (!p.exit) lines.push({ y: base * (1 + tpOf(b, code)), text: `+${p1(tpOf(b, code))}% 익절`, cls: 'tp' }, { y: base * (1 + b.rules.sl), text: `−${p1(b.rules.sl)}% 손절`, cls: 'sl' });
@@ -60,13 +61,19 @@
   // 장 전: 오늘 브리프가 고른 후보와 이유. 09:01에 엔진이 정하면 그 목록으로 바뀐다(엔진도 같은 브리프를 먼저 쓴다)
   function plan(b) {
     const m = window.Brief;
-    return m?.day !== today() || !m.picks?.length || (b.day === today() && b.codes?.length) || mins() > 9 * 60 + 30 ? null : m;
+    return m?.day !== today() || !m.picks?.length || (b.day === today() && b.codes?.length) || b.rules?.src === 'earn' || mins() > min(TO()) ? null : m;
+  }
+  // 장 전: 실적을 보는 규칙이면 밤사이 실적을 낸 회사도 알려 준다
+  function earned(b) {
+    const m = window.Brief, src = b.rules?.src;
+    if (mins() >= 541 || m?.day !== today() || !src || src === 'brief') return '';
+    return !Array.isArray(m.earn) ? ' 실적 발표 자료는 아직 못 받았어요.' : m.earn.length ? ` 밤사이 실적을 낸 회사: ${m.earn.map((x) => x.name).join(', ')}.` : ' 밤사이 실적을 낸 큰 회사는 없어요.';
   }
   function planList(m) {
     const ul = el('ul', 'fx-list');
     for (const [i, c] of m.picks.entries()) {
       const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name; li.tabIndex = 0; li.setAttribute('role', 'button');
-      li.append(named(i + 1, name), el('span', 'fx-state muted', i < (UI.focus?.book?.rules?.n || 10) ? '09:01부터 확인' : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
+      li.append(named(i + 1, name), el('span', 'fx-state muted', i < (UI.focus?.book?.rules?.n || 10) ? `${FR()}부터 확인` : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
     }
     return ul;
   }
@@ -103,10 +110,10 @@
 
   function rules(b) {
     const r = b.rules || {}, li = (h, t) => { const n = el('li'); n.append(el('b', '', h), t); return n; };
-    $('fx-rules').replaceChildren(li('08:50 전', '모닝 브리프가 간밤 미국장·공시·뉴스·수급을 보고 후보를 순위대로 골라요.'),
+    $('fx-rules').replaceChildren(li('08:50 전', r.src === 'earn' ? '어제 장 마감 뒤부터 아침까지 실적을 낸 시가총액 1조 이상 회사를 모아요.' : `모닝 브리프가 간밤 미국장·공시·뉴스·수급을 보고 후보를 순위대로 골라요.${r.src === 'mix' ? ' 실적을 낸 회사가 있으면 앞순위에 둬요.' : ''}`),
       li('09:01', `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
-      li('09:01~09:30', '시가와 평균가 위로 오르면 바로 사요. 장이 열리고 1분 뒤부터 봐요. 안 오르면 그 돈은 현금으로 남겨요.'),
-      li('익절', r.tp1 && r.tp1 !== r.tp ? `1위는 +${p1(r.tp1)}%, 나머지는 +${p1(r.tp)}%에 팔아요.` : `산 가격보다 ${p1(r.tp)}% 오르면 팔아요.`), li('손절', `산 가격보다 ${p1(r.sl)}% 내리면 바로 팔아요.`), li('11:00', '남은 종목을 모두 팔아요.'));
+      li(`${FR()}~${TO()}`, '시가와 평균가 위로 오르면 바로 사요. 안 오르면 그 돈은 현금으로 남겨요.'),
+      li('익절', r.tp1 && r.tp1 !== r.tp ? `1위는 +${p1(r.tp1)}%, 나머지는 +${p1(r.tp)}%에 팔아요.` : `산 가격보다 ${p1(r.tp)}% 오르면 팔아요.`), li('손절', `산 가격보다 ${p1(r.sl)}% 내리면 바로 팔아요.`), li(EX(), '남은 종목을 모두 팔아요.'));
   }
   // 순위별 성적(지금과 같은 매수 시각·익절·손절로 산 것만)과 09:00에 바로 샀다면(가상)
   function ranks(b) {
@@ -127,7 +134,7 @@
     link(v);
     const pl = plan(b), ts = Date.parse(pl?.generatedAt), at = Number.isFinite(ts) ? new Date(ts + 9 * 3600e3).toISOString().slice(11, 16) : '';
     const why = $('fx-why'), halt = x?.halted || x?.paused;
-    const text = pl && mins() < 541 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:01~09:30에 오르는 종목만 사요.` : b.note || x?.why;   // 09:01부터는 엔진 안내를 먼저
+    const text = pl && mins() < 541 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. ${FR()}~${TO()}에 오르는 종목만 사요.${earned(b)}` : (b.note || x?.why || '') + earned(b);   // 09:01부터는 엔진 안내를 먼저
     why.hidden = !text; why.textContent = text || '';
     const on = x && !x.off, days = on ? [...(x.days || [])] : [];
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
@@ -138,9 +145,9 @@
     if (window.Devil) { const mood = !Number.isFinite(now) ? 'sleep' : now > 0.002 ? 'happy' : now < -0.002 ? 'cry' : 'calm', f = $('fx-face'); if (f.dataset.mood !== mood) { f.dataset.mood = mood; f.innerHTML = Devil.svg(mood, '단타 오늘 기분'); } }
     const basis = $('fx-basis');
     basis.textContent = pl ? `오늘의 후보 · 브리프 추천 ${pl.picks.length}종목${` · 위에서부터 ${b.rules?.n || 10}종목까지`}`
-      : b.sector ? `${dayName(b.day)} 고른 방식 · ${b.sector.split(' · ').map((s) => s.replace(/^브리프 /, '브리프 추천 ') + '종목').join(' · ')}` : '';
+      : b.sector ? `${dayName(b.day)} 고른 방식 · ${b.sector.split(' · ').map((s) => s.replace(/^브리프 /, '브리프 추천 ') + (/\d$/.test(s) ? '종목' : '')).join(' · ')}` : '';
     basis.hidden = !basis.textContent;
-    const late = b.day < today() || mins() > 9 * 60 + 30, list = el('ul', 'fx-list');   // 09:30이 지나면 못 산 종목
+    const late = b.day < today() || mins() > min(TO()), list = el('ul', 'fx-list');   // 사는 시간이 지나면 못 산 종목
     const acct = (code) => {
       const fs = (x?.fills || []).filter((f) => f.day === b.day && f.code === code), mean = (side) => { const g = fs.filter((f) => f.side === side), n = g.reduce((a, f) => a + f.qty, 0); return n ? g.reduce((a, f) => a + f.qty * f.price, 0) / n : null; }, h = x?.held?.find((i) => i.code === code);
       const avg = h?.avgPrice || mean('buy'); return { gain: x?.gains?.[code] || null, avg, real: !!(avg || b.pos?.[code]?.real), sold: mean('sell'), held: h?.qty || 0, now: v.quotes?.items?.[code] };

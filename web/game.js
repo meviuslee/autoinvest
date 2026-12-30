@@ -101,11 +101,12 @@
     const day = today(), m = mins(), x = UI.focus?.exec, b = window.Brief, off = !x || x.off, stopped = x?.halted || x?.paused;
     const mine = (x?.fills || []).filter((f) => f.day === day && f.qty > 0), n = new Set(mine.filter((f) => f.side === 'buy').map((f) => f.code)).size, held = (x?.held || []).length;
     const sold = mine.filter((f) => f.side === 'sell' && Number.isFinite(f.pnl)), won = sold.reduce((a, f) => a + (f.gross ?? f.pnl), 0);
+    const ru = UI.focus?.book?.rules || {}, at = (t) => +t.slice(0, 2) * 60 + +t.slice(3), FR = ru.from || '09:01', TO = ru.to || '09:30', EX = ru.exit || '11:00';
     return [
       ['모닝 브리프 받기', 'report', ...(b === undefined ? ['wait', '확인하는 중'] : b?.day === day ? ['done', `후보 ${b.picks?.length || 0}종목`] : m < 535 ? ['wait', '07:30쯤'] : ['skip', '오늘은 안 왔어요'])],
-      ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 541 ? ['wait', '09:01~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
-      ['단타 정리하기', 'daytrade', ...(held ? ['now', x.halted ? `${held}종목 파는 중` : `${held}종목 보유 중 · 11:00까지`] : sold.length ? ['done', swon(won), tone(won)] : !UI.focus ? ['wait', '확인하는 중'] : off || stopped || m > 572 ? ['skip', '팔 종목이 없어요'] : ['wait', '11:00까지'])],
-      ['매매 리포트 쓰기', 'report', ...(reports?.[0]?.day === day ? (reports[0].part ? ['now', '중간까지 · 16:00 마무리'] : ['done', '다 썼어요']) : m < 660 ? ['wait', '11:00 뒤'] : m < 960 ? ['now', '지금 쓸 수 있어요'] : ['now', '쓰는 중'])]
+      ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < at(FR) ? ['wait', `${FR}~${TO}`] : m <= at(TO) + 2 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
+      ['단타 정리하기', 'daytrade', ...(held ? ['now', x.halted ? `${held}종목 파는 중` : `${held}종목 보유 중 · ${EX}까지`] : sold.length ? ['done', swon(won), tone(won)] : !UI.focus ? ['wait', '확인하는 중'] : off || stopped || m > at(TO) + 2 ? ['skip', '팔 종목이 없어요'] : ['wait', `${EX}까지`])],
+      ['매매 리포트 쓰기', 'report', ...(reports?.[0]?.day === day ? (reports[0].part ? ['now', '중간까지 · 16:00 마무리'] : ['done', '다 썼어요']) : m < at(EX) ? ['wait', `${EX} 뒤`] : m < 960 ? ['now', '지금 쓸 수 있어요'] : ['now', '쓰는 중'])]
     ];
   }
   const MARK = { done: '✓', now: '', wait: '', skip: '–' }, WORD = { done: '완료', now: '진행 중', wait: '예정', skip: '없음' };
