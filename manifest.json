@@ -1,8 +1,8 @@
 {
- "version": 522847,
- "built": "2026-12-30T02:07:45.672Z",
+ "version": 522876,
+ "built": "2026-12-30T02:36:02.964Z",
  "files": {
-  "core.js": "87b981abbf85dfafe08bae2a6c5ca5993a39e5a91524fc9be270a919c68608bb",
+  "core.js": "a24ba199c004044ec6ae03317288e1eaf9dc1246ee492bcd666d208e5ae4b43c",
   "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
   "web/alloc.js": "ffda6fdde882997da61bcf26df5f1bdcc05d1a3816532734dfae35be0ac90b12",
   "web/app.js": "b7eda72589e654d5d8aa6b1252daa19ae8819ed39c27746cb8302e7c3dd8891b",
@@ -29,7 +29,7 @@
   "web/mix.js": "798b9ada6da5a548d9bc2780af9047dde3bee3fccd81d31ab0a32169838c21d6",
   "web/pretendard.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "web/products.js": "16fc9ebcb85ec5889bb2b0ed16f90a91fa2e2c0ff36c6f81228a03ad5762e5a3",
-  "web/report.js": "c89aa43691e179f55d8e0696b66797c69a168536521abb569dd289d2fd45d7cf",
+  "web/report.js": "3939f2fedbf7a4bad4d2ff49e1f560e46f2136f92c8cd9827f1a20545ad7ec5f",
   "web/rules.js": "b54fdf2f9853a3d939ef0ee55ef5d4f32515296abedc64ad0c45ecb0865806c1",
   "web/sectors.js": "0b67eb741d103604c010e7ef4f710d6529316b8f10cf4a6b9d06cfcd33da73f2",
   "web/stage-dark.svg": "836764afbef17d054e44cc70f5402674f42a4554ab314adb9893c049e0c44109",

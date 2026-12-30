@@ -71,7 +71,7 @@
       d.innerHTML = Devil.svg(a.today > 0.002 ? 'happy' : a.today < -0.002 ? 'cry' : 'calm', '이날 마왕 기분');
       top.append(el('b', tone(a.today), both(a.todayWon, a.today)));
       let sub = '';
-      if (L && T && Number.isFinite(T.won)) sub = L.won > 0 && T.won > 0 && a.todayWon > 0 ? `번 돈의 ${Math.round(Math.min(1, T.won / a.todayWon) * 100)}%가 단타에서 나왔어요`
+      if (L && T && Number.isFinite(T.won)) sub = L.won > 0 && T.won > 0 ? `번 돈의 ${Math.round(T.won / (L.won + T.won + Math.max(0, D?.won || 0)) * 100)}%가 단타에서 나왔어요`
         : T.won > 0 && L.won < 0 ? '단타는 벌고 장타는 잃었어요' : T.won < 0 && L.won > 0 ? '장타는 벌고 단타는 잃었어요' : T.won < 0 && L.won < 0 ? '장타와 단타 모두 줄었어요' : '';
       say.append(top); if (sub) say.append(el('p', 'rp-tiny', sub)); m.append(d, say); body.push(m);
     }
@@ -100,6 +100,7 @@
       for (const p of looked) { const li = el('li', 'tappable'), s = p.study; li.dataset.code = p.code; li.dataset.name = p.name; li.append(el('span', 'rp-l', `${p.name} · ${p.state}`), el('strong', 'rp-r ' + tone(p.r), pct(p.r)), el('span', 'rp-s', `${p.line}${r.part === 1 || !s.nowT ? '' : ` ${s.nowT.slice(0, 2)}:${s.nowT.slice(2)}에는 판 가격보다 ${pct(s.now)}.`}`)); ul.append(li); }
       body.push(title('익절·손절 돌아보기', '1분봉 기준'), ul);
     }
+    if (r.part && T?.picks?.some((p) => p.exitT && p.r != null && !p.line)) body.push(el('p', 'rp-tiny', '1분봉을 아직 다 받지 못한 종목은 돌아보기에서 뺐어요. 다음 리포트에 넣을게요.'));
     const cp = r.compare;
     if (cp?.alts) {
       const tb = el('table', 'rp-cmp'), tr = (a, h) => { const x = el('tr'); a.forEach((v, i) => x.append(el(h || !i ? 'th' : 'td', '', v))); return x; }, pc = (v) => `${+(v * 100).toFixed(1)}%`;

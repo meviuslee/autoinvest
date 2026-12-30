@@ -1463,10 +1463,13 @@ function study(bars, x) {
     ...(z && { up: r(top.v, x.exit), upT: top.t, down: r(low.v, x.exit), downT: low.t, now: r(z.c, x.exit), nowT: z.t, back: x.exit < x.entry ? post.find((b) => b.h >= x.entry)?.t || null : null }) };
 }
 
+// 산 때부터 판 때까지(뒤가 더 있으면 끝까지) 분봉이 이어져 있는지(앱이 다시 켜지면 뒤에서부터 다시 받는다). 앞이나 중간이 비면 최고·최저를 잘못 말하게 된다
+const whole = (b, inT, outT) => b.length > 0 && mins(b[0].t) <= mins(inT) + 3 && mins(b.at(-1).t) >= mins(outT) - 5 && !b.some((x, i) => i && mins(x.t) - mins(b[i - 1].t) > 5);
+
 // 산 다음 분부터 11:00까지 익절 tp·손절 sl로 팔았다면(수수료 전). 한 분 안에 둘 다 닿으면 손절로 친다. 분봉이 모자라거나 중간이 5분 넘게 비면 null
 function replay(bars, { inT, entry }, tp, sl) {
   const b = bars.filter((x) => x.t > inT && x.t < END);
-  if (!b.length || mins(b[0].t) > mins(inT) + 3 || b.at(-1).t < '1055' || b.some((x, i) => i && mins(x.t) - mins(b[i - 1].t) > 5)) return null;
+  if (!whole(b, inT, END)) return null;
   const T = entry * (1 + tp), S = entry * (1 - sl);
   for (const x of b) {
     if (x.o <= S) return x.o / entry - 1;   // 건너뛰어 열리면 그 값에 팔린다
@@ -1499,7 +1502,7 @@ function compare(all0) {
   return { days: day.length, need: DAYS, now: row(all.map((p) => p.sim.now)), alts: ALTS.map(([tp, sl], i) => ({ tp, sl, ...row(all.map((p) => p.sim.alts[i])) })),
     stops: { n: stops.length, back: stops.filter((p) => p.study.back && p.study.back < END).length } };
 }
-module.exports = { study, replay, replays, line, compare, ALTS, DAYS };
+module.exports = { study, whole, replay, replays, line, compare, ALTS, DAYS };
 
 });
 __def("focus", function (module, exports, require, __dirname) {
@@ -4828,7 +4831,7 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
     const look = (code, p) => {
       const b = bars[code] || [], of = (side) => mine.fills.filter((f) => f.side === side && f.code === code), buy = of('buy')[0], sell = of('sell').at(-1);
       const x = { inT: buy?.at.replace(':', '') || p.t, entry: buy?.price || p.entry, outT: sell?.at.replace(':', '') || p.exitT, exit: sell?.price || p.exit };
-      if (!b.length || !x.inT || !x.outT) return null;
+      if (!x.inT || !x.outT || !X.whole(b.filter((q) => q.t > x.inT), x.inT, x.outT)) return null;
       const ru = fb.rules || {}, study = X.study(b, x);
       return { study, line: X.line(study, p.why), sim: X.replays(b, x, code === fb.codes[0] ? ru.tp1 ?? 0.03 : ru.tp ?? 0.03, Math.abs(ru.sl ?? 0.02)) };
     };
@@ -5685,6 +5688,7 @@ async function dailyReport(now) {
   if (old?.v === 2 && !old.part) return;   // 옛 형식과 장중에 쓴 것은 마무리 리포트로 바꾼다
   if (writing) return;   // 버튼으로 쓰는 중이면 다음 차례에
   const r = await writeReport(now, null);
+  if (!r) return;   // 분봉을 더 받고 다음 차례에
   if (old && !old.part) return;
   const a = r.account;
   notify({ title: '오늘의 매매 리포트', text: `계좌 ${a.today == null ? '—' : (a.today * 100).toFixed(2) + '%'} · 체결 ${r.trades.length + (r.top5?.fills.length || 0) + (r.direct?.fills.length || 0)}건 — 리포트 탭에서 확인하세요.` });
@@ -5694,9 +5698,10 @@ const slotNow = (now = Date.now()) => { const day = M.dayKst(now); return report
 let writing = null;
 function writeReport(now, part) { return writing ||= makeReport(now, part).finally(() => { writing = null; }); }
 async function makeReport(now, part) {
-  const day = M.dayKst(now), codes = focusBook?.s.day === day ? Object.keys(focusBook.s.pos) : [], bars = {};
+  const day = M.dayKst(now), codes = focusBook?.s.day === day ? Object.keys(focusBook.s.pos) : [], bars = {}; let ok = true;
   if (live && codes.length) {   // 판 뒤 돌아보기용 1분봉. 늦으면 받아 둔 것만으로 쓴다
-    let end; await Promise.race([Promise.all(codes.map((c) => live.bars(c).catch(() => {}))), new Promise((ok) => { end = setTimeout(ok, 20e3); })]); clearTimeout(end);
+    let end; ok = await Promise.race([Promise.all(codes.map((c) => live.bars(c).then(() => true, () => false))).then((a) => a.every(Boolean)), new Promise((no) => { end = setTimeout(no, 20e3, false); })]); clearTimeout(end);
+    if (!ok && !part && M.minuteKst(now) < 16 * 60 + 20) return null;   // 마무리 리포트는 16:20까지 분봉을 기다린다(받기는 뒤에서 이어진다)
     for (const c of codes) bars[c] = live.barsNow(c);
   }
   const list = readJson(F.reports) || [], old = list[0]?.day === day;
