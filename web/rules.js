@@ -5,7 +5,7 @@
   if (!box) return;
   const { el, num } = UI, $ = (id) => document.getElementById(id);
   const F = [['n', '하루 종목 수', (x) => `${x}종목`, 'n'], ['cap', '한 종목 최대', (x) => `${Math.round(x * 100)}%`], ['tp1', '1위 익절', (x) => `+${+(x * 100).toFixed(1)}%`], ['tp', '나머지 익절', (x) => `+${+(x * 100).toFixed(1)}%`], ['sl', '손절', (x) => `−${+(Math.abs(x) * 100).toFixed(1)}%`]];
-  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const { hm } = UI;
   const W = [['from', '사기 시작'], ['to', '이때까지만 사기'], ['exit', '남은 것 모두 팔기']];
   // 고르는 방법 설명. 실적 숫자는 2026-10-06~12-30 시험값(docs/TOP5-LOG.md)
   const SRC = { brief: '모닝 브리프가 고른 순위대로 봐요.', mix: '어제 장 마감 뒤부터 아침까지 실적을 낸 회사를 먼저 보고, 남는 자리는 브리프 순위로 채워요.', earn: '어제 장 마감 뒤부터 아침까지 실적을 낸 회사만 봐요. 없는 날은 쉬어요. 실적은 1·4·7·10월 말부터 몇 주에 몰려요.' };
@@ -52,7 +52,9 @@
     $('dr-bars').replaceChildren(...ws.map((w, i) => { const li = el('li'), bar = el('i'); bar.style.width = `${w / top * 100}%`; const t = el('span', 'dr-bar'); t.append(bar); li.append(el('b', '', `${i + 1}위`), t, el('span', 'dr-won', money > 0 ? `${num(w * money / 1e4)}만원` : `${(w * 100).toFixed(0)}%`)); return li; }));
     const T = v.total, all = ws.reduce((a, x) => a + x, 0) * Math.abs(to.sl) * (money || 0), a = need(to.tp1), b = need(to.tp);
     $('dr-note').textContent = `10번 중 ${(a / 10).toFixed(1)}번${b !== a ? `(1위), ${(b / 10).toFixed(1)}번(나머지)` : ''} 넘게 이겨야 본전이에요(수수료·세금 포함).${all > 0 && T > 0 ? ` 모두 손절되면 약 ${num(all / 1e4)}만원, 계좌의 ${(all / T * 100).toFixed(1)}%\u2060가 줄어요.` : ''}`;
-    $('dr-when').textContent = v.when === 'today' ? '지금 저장하면 오늘 09:01에 종목을 정할 때부터 써요.' : '지금 저장하면 다음 거래일 09:01부터 써요. 오늘 산 종목은 처음 규칙대로 팔아요.';
+    $('dr-when').textContent = v.when === 'today' ? '지금 저장하면 오늘 종목을 정할 때부터 써요.' : '지금 저장하면 다음 거래일부터 써요. 오늘 산 종목은 처음 규칙대로 팔아요.';
+    const L = v.late; $('dr-late').hidden = !L;
+    if (L) $('dr-late').textContent = `${+L.day.slice(5, 7)}월 ${+L.day.slice(8)}일은 장이 ${L.open}에 열려요. 이날만 시간을 저절로 늦춰 ${L.from}~${L.to}에 사고 ${L.exit}에 정리해요. 여기 시간은 바꾸지 않아도 돼요.`;
     $('dr-go').disabled = !dirty || busy; $('dr-go').textContent = dirty ? '이 규칙으로 바꾸기' : '지금 규칙이에요';
     $('dr-def').hidden = same(to, pick(v.rules.def));
     const h = v.rules.hist || [], d = $('dr-hist'); d.hidden = !h.length;

@@ -8,6 +8,9 @@
   const dayName = (d) => !d || d === today() ? '오늘' : d.slice(5).replace('-', '.');   // 쉬는 날에는 마지막 거래일 날짜로 부른다
 
   const R = () => UI.focus?.book?.rules || {}, FR = () => R().from || '09:01', TO = () => R().to || '09:30', EX = () => R().exit || '11:00', min = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+  // 장이 늦게 열리는 날(새해 첫 거래일)은 일주일 전부터 알린다
+  const openM = () => UI.focus?.book?.open ?? 540;
+  const lateSay = (l) => !l ? '' : `${l.day === today() ? '오늘은' : `${+l.day.slice(5, 7)}월 ${+l.day.slice(8)}일은`} 장이 ${l.open}에 열려요. ${l.day === today() ? '' : '그날만 '}사고파는 시간도 ${+l.open.slice(0, 2) * 60 + +l.open.slice(3) - 540}분씩 늦춰 ${l.from}~${l.to}에 사고 ${l.exit}에 정리해요. `;
   function stateOf(p, late, alt, q) {
     if (!p) return [late ? (alt?.plain ? '안 삼 · 상승 신호 없음' : '안 삼') : mins() < min(FR()) ? `${FR()}부터 확인` : `${TO()}까지 상승 신호 기다리는 중`, 'muted'];
     if (p.missed || p.exit && !q.real) return ['못 삼', 'muted'];
@@ -66,7 +69,7 @@
   // 장 전: 실적을 보는 규칙이면 밤사이 실적을 낸 회사도 알려 준다
   function earned(b) {
     const m = window.Brief, src = b.rules?.src;
-    if (mins() >= 541 || m?.day !== today() || !src || src === 'brief') return '';
+    if (mins() >= openM() + 1 || m?.day !== today() || !src || src === 'brief') return '';
     return !Array.isArray(m.earn) ? ' 실적 발표 자료는 아직 못 받았어요.' : m.earn.length ? ` 밤사이 실적을 낸 회사: ${m.earn.map((x) => x.name).join(', ')}.` : ' 밤사이 실적을 낸 큰 회사는 없어요.';
   }
   function planList(m) {
@@ -86,7 +89,7 @@
 
   // 한투와 어떻게 이어져 있는지
   function link(v) {
-    const L = v.live || {}, n = $('fx-live'), m = mins(), hours = m >= 540 && m <= 930 && kst().getUTCDay() % 6;
+    const L = v.live || {}, n = $('fx-live'), m = mins(), hours = m >= openM() && m <= 930 && kst().getUTCDay() % 6;
     n.className = `live-line ${!hours ? 'idle' : L.state === 'live' ? 'on' : 'rest'}`;
     n.replaceChildren(el('i'), el('span', '', !hours && L.state !== 'off' ? `장이 열리면 ${UI.brk()} 실시간 시세를 받아요` : L.state === 'live' ? `${UI.brk()} 실시간 · ${UI.clock(L.last)}${L.notice ? ' · 체결 알림 켜짐' : ''}` : L.broker?.virtual ? `${UI.brk()} 시세를 10여 초마다 확인 · 체결은 앱 안에서 계산` : L.state === 'off' ? '한투 조회로 받는 중 · 새 앱을 설치하면 실시간으로 바뀌어요' : '한투 조회로 받는 중 · 실시간 다시 연결하고 있어요'));
     const tip = $('fx-hts'), text = L.state === 'off' ? '' : hours && L.state !== 'live' && L.error ? `실시간 연결이 끊겼어요: ${L.error}`
@@ -111,7 +114,7 @@
   function rules(b) {
     const r = b.rules || {}, li = (h, t) => { const n = el('li'); n.append(el('b', '', h), t); return n; };
     $('fx-rules').replaceChildren(li('08:50 전', r.src === 'earn' ? '어제 장 마감 뒤부터 아침까지 실적을 낸 시가총액 1조 이상 회사를 모아요.' : `모닝 브리프가 간밤 미국장·공시·뉴스·수급을 보고 후보를 순위대로 골라요.${r.src === 'mix' ? ' 실적을 낸 회사가 있으면 앞순위에 둬요.' : ''}`),
-      li('09:01', `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
+      li(UI.hm(openM() + 1), `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
       li(`${FR()}~${TO()}`, '시가와 평균가 위로 오르면 바로 사요. 안 오르면 그 돈은 현금으로 남겨요.'),
       li('익절', r.tp1 && r.tp1 !== r.tp ? `1위는 +${p1(r.tp1)}%, 나머지는 +${p1(r.tp)}%에 팔아요.` : `산 가격보다 ${p1(r.tp)}% 오르면 팔아요.`), li('손절', `산 가격보다 ${p1(r.sl)}% 내리면 바로 팔아요.`), li(EX(), '남은 종목을 모두 팔아요.'));
   }
@@ -134,8 +137,9 @@
     link(v);
     const pl = plan(b), ts = Date.parse(pl?.generatedAt), at = Number.isFinite(ts) ? new Date(ts + 9 * 3600e3).toISOString().slice(11, 16) : '';
     const why = $('fx-why'), halt = x?.halted || x?.paused;
-    const text = pl && mins() < 541 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. ${FR()}~${TO()}에 오르는 종목만 사요.${earned(b)}` : (b.note || x?.why || '') + earned(b);   // 09:01부터는 엔진 안내를 먼저
-    why.hidden = !text; why.textContent = text || '';
+    const text = pl && mins() < openM() + 1 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. ${FR()}~${TO()}에 오르는 종목만 사요.${earned(b)}` : (b.note || x?.why || '') + earned(b);   // 09:01부터는 엔진 안내를 먼저
+    const lt = v.late && (v.late.day !== today() || mins() < openM() + 1) ? lateSay(v.late) : '', full = lt + (lt && /^오늘은 장이/.test(b.note || '') && !pl ? earned(b) : text);   // 엔진도 같은 말을 하면 한 번만
+    why.hidden = !full; why.textContent = full;
     const on = x && !x.off, days = on ? [...(x.days || [])] : [];
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
     const now = on ? UI.dayRet(days.find((d) => d.day === x.today?.day)) : null;

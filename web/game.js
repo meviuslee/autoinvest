@@ -113,7 +113,7 @@
   let drawn = '', doneN = null;
   function board() {
     // 휴장일: 주말이거나, 장이 열릴 시간인데 오늘 시세가 안 생긴 날(자산 기록은 장이 열린 날에만 생긴다)
-    const closed = state && !state.lastError && !state.marketOpen && mins() >= 560 && state.equityHistory?.at(-1)?.date !== today();
+    const closed = state && !state.lastError && !state.marketOpen && mins() >= (UI.focus?.book?.open ?? 540) + 20 && state.equityHistory?.at(-1)?.date !== today();
     const rest = UI.kst().getUTCDay() % 6 === 0 || !!closed, q = rest ? [] : quests(), left = Math.round((Date.parse(BOSS) - Date.parse(today())) / 864e5), key = JSON.stringify([rest, q, left]);
     if (key === drawn) return;   // 바뀐 게 없으면 다시 그리지 않는다(누르는 중에 버튼이 사라지지 않게)
     const before = doneN; doneN = q.filter((r) => r[2] === 'done').length; const stamp = before !== null && doneN > before && !rest;

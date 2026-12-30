@@ -22,6 +22,7 @@
   const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
   const kst = () => new Date(Date.now() + 9 * 3600e3);
   const today = () => kst().toISOString().slice(0, 10);
+  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const mins = () => kst().getUTCHours() * 60 + kst().getUTCMinutes();
   const step = (p) => (p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000);   // 한국 주식 가격 단위(server/desk.js와 같다)
 
@@ -170,7 +171,7 @@
     }
     return out;
   }
-  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, fees, pct, tone, kst, today, mins, step, call, toast, ask, candles, clock, source, brk, pull, view, focus: null, now: 'top5' };
+  window.UI = { held, duel, force, streak, heroes, steps, levels, el, svg, num, won, swon, dayWon, dayRet, fees, pct, tone, kst, today, mins, hm, step, call, toast, ask, candles, clock, source, brk, pull, view, focus: null, now: 'top5' };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(b.dataset.view, !b.classList.contains('dt-view')); });
   document.addEventListener('DOMContentLoaded', () => { let v; try { v = localStorage.getItem('dt-view'); } catch { /* 저장이 막힌 환경 */ } view(v); pull(); });
 })();

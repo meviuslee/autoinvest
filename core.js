@@ -630,6 +630,9 @@ const LIMITS = { n: [3, 10, 1], cap: [0.2, 0.5, 0.05], tp1: [0.01, 0.05, 0.005],
 const COST = 0.0033;   // 사고팔 때 드는 수수료·세금과 체결 차이(하루 시험에 쓴 값)
 
 const whenOf = (r) => ({ from: r?.from ?? DEFAULT.from, to: r?.to ?? DEFAULT.to, exit: r?.exit ?? DEFAULT.exit });
+// 그날 실제로 쓰는 시각: 장이 늦게 열리는 날은 모두 그만큼 늦춘다(규칙 번호와 성적은 개장 기준이라 그대로). 마감 전에 팔 시간은 남긴다
+const LAST = TIMES.exit.at(-1);
+const whenOn = (r, day) => { const w = whenOf(r), L = M.lateOf(day); return L ? { from: w.from + L, to: Math.min(w.to + L, LAST - 30), exit: Math.min(w.exit + L, LAST) } : w; };
 // 한계 안, 정해진 간격의 값만. 아니면 null
 function parse(b) {
   if (!b || !Object.hasOwn(SHAPES, b.shape)) return null;
@@ -686,7 +689,7 @@ class DayRules {
   }
   view() { return { cur: this.cur, def: DEFAULT, limits: LIMITS, times: TIMES, sources: SOURCES, shapes: SHAPES, names: NAMES, cost: COST, hist: this.s.hist }; }
 }
-module.exports = { DayRules, parse, allot, weights, idOf, verOf, wayOf, whenOf, hhmm, DEFAULT, LIMITS, SHAPES };
+module.exports = { DayRules, parse, allot, weights, idOf, verOf, wayOf, whenOf, whenOn, hhmm, DEFAULT, LIMITS, SHAPES };
 
 });
 __def("desk", function (module, exports, require, __dirname) {
@@ -975,7 +978,7 @@ class Desk {
   }
 
   // ---- 돌리기 ----
-  #session() { const m = M.minuteKst(this.now()), w = M.weekday(this.#day()); return w >= 1 && w <= 5 && m >= OPEN && m <= SETTLE; }
+  #session() { const m = M.minuteKst(this.now()), w = M.weekday(this.#day()); return w >= 1 && w <= 5 && m >= OPEN + M.lateOf(this.#day()) && m <= SETTLE; }
   #trading() { return this.#session() && M.minuteKst(this.now()) <= END; }
   // 10초마다: 장부 대조(1분마다, 미체결이 있고 통보가 없으면 10초마다)와 종목별 점검
   async tick({ fresh = true } = {}) {
@@ -1058,7 +1061,7 @@ class Desk {
     const m = M.minuteKst(now), k = `${s.day}-${code}`, sent = Object.values(s.orders).filter((o) => o.sleeve === 'top5' && o.code === code);
     if (sent.some((o) => o.side === 'sell' || o.filled) || this.#stopped() || this.fresh === false) return;
     const no = (this.buyFail ||= {})[k] || { n: 0, at: 0 };
-    if (m < BUY_FROM || m > this.#buyTo() || m - mins(want.t) > LATE_MIN || sent.length >= 3 || no.n >= 3) { this.follow?.missed?.(code, no.n ? '주문이 거절됐어요' : sent.length ? '주문이 안 채워졌어요' : '신호를 늦게 받았어요'); return; }
+    if (m < BUY_FROM + M.lateOf(this.#day()) || m > this.#buyTo() || m - mins(want.t) > LATE_MIN || sent.length >= 3 || no.n >= 3) { this.follow?.missed?.(code, no.n ? '주문이 거절됐어요' : sent.length ? '주문이 안 채워졌어요' : '신호를 늦게 받았어요'); return; }
     if (now < no.at) return;
     const px0 = await this.price(code);
     if (!px0) { this.error = `${this.names(code) || code}: 증권사 가격을 못 받아 사지 않았어요.`; return; }
@@ -1132,7 +1135,7 @@ class Desk {
     if (s.nonces.includes(nonce)) throw bad('이미 보낸 주문이에요.', 409);
     if (!['buy', 'sell'].includes(side) || !/^\d{6}$/.test(code)) throw bad('잘못된 주문이에요.');
     if (this.engine?.coreCodes?.().includes(code)) throw bad('장타 ETF는 비율로만 조절해요.');
-    if (!this.#trading()) throw bad('장중(09:00~15:19)에만 주문할 수 있어요.', 409);
+    if (!this.#trading()) throw bad('장중(' + (M.lateOf(this.#day()) ? '10:00' : '09:00') + '~15:19)에만 주문할 수 있어요.', 409);
     if (!this.synced) throw bad('계좌를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.', 409);
     if (e.liquidate) throw bad('전량 매도 중이라 주문할 수 없어요.', 409);
     if (side === 'buy' && e.status === 'halted') throw bad('긴급정지 중에는 살 수 없어요. 자동투자를 다시 시작한 뒤 주문하세요.', 409);
@@ -1335,7 +1338,7 @@ class Engine {
 
   canTrade() {
     const now = this.now(), today = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(today);
-    return w >= 1 && w <= 5 && this.s.marketDate === today && m >= OPEN && m <= CLOSE;
+    return w >= 1 && w <= 5 && this.s.marketDate === today && m >= OPEN + M.lateOf(today) && m <= CLOSE;
   }
   equity() { return Object.keys(this.s.holdings).length ? S.equityOf(this.s, this.s.prices) : this.s.cash; }
 
@@ -1534,10 +1537,11 @@ __def("focus", function (module, exports, require, __dirname) {
 //  5) 가상 기록(2026-12-29 사용자 처음 안): 브리프 1~10위를 09:00 시가에 바로 사서 1위 +3%·나머지 +1.5% 익절, −2% 손절이었다면(early). 11:05에 1분봉으로 한 번 계산한다. 한 봉에서 둘 다 닿으면 손절로 본다.
 //  6) 장 초반 정보 기록(2026-12-30 사용자 질문 '정보 수집이 부족한가'): 고른 종목마다 09:01·09:05·09:10·11:00의 체결강도·매수 비율·호가 잔량·거래량을 적는다(obs). 주문에는 쓰지 않는다. 20거래일 뒤 실제로 오른 종목과 비교한다.
 // 아래 시각은 기본값이다. 사용자가 시간을 바꾸면 사는 시간(from~to)과 정리(exit)가 그 값으로 바뀌고, 종목은 그대로 09:01에 정한다. 실적 방식(src mix·earn)은 브리프의 earn(직전 거래일 15:20 뒤~아침에 낸 실적 공시, 시가총액 순)을 쓴다.
+// 장이 늦게 열리는 날(market.js LATE, 예: 새해 첫 거래일 10:00)은 위 시각을 모두 그만큼 늦춘다(this.late). obs의 이름은 개장 기준(541 = 개장 1분 뒤) 그대로다.
 // 이 장부는 신호만 낸다. 실제 모의 주문은 Desk(server/desk.js)가 wants()/exitOf()를 따라 내고, 체결가를 filled()로 돌려준다.
 // 시세는 한투 것만 쓴다(2026-12-28 사용자 결정). 실시간 체결이 올 때마다 onPrice()로 바로 판단하고, tick()은 끊겼을 때를 위한 15초 점검이다.
 const M = require('./market');
-const { DEFAULT, allot, weights, idOf, verOf, wayOf, whenOf, hhmm } = require('./day-rules');
+const { DEFAULT, allot, weights, idOf, verOf, wayOf, whenOn, hhmm } = require('./day-rules');
 
 const TP = 0.03, SL = -0.02;     // 규칙이 안 적힌 옛 기록(2026-12-29까지)의 값
 const SPARE = 2;                 // 1주가 너무 비싼 종목을 뺄 때 쓸 예비
@@ -1572,21 +1576,21 @@ function rebound(bars) {
 }
 // 상승 구간: 현재가가 시가와 VWAP 둘 다 위. 분봉으로 모르면(null) 증권사가 주는 시가 o·평균가 vw로 본다(above)
 const above = (q, c = q?.c) => q?.o > 0 && q.vw > 0 && c > q.o && c > q.vw;
-function rising(bars, now = bars.at(-1)?.c) {   // now: 봉보다 새 체결가가 있으면 그 값으로
-  if (bars.length < 5 || bars[0].t > '0900') return null;   // 봉이 몇 개 안 되거나 앞이 비면(앱을 다시 켠 직후) 분봉으로는 모른다
+function rising(bars, now = bars.at(-1)?.c, open = '0900') {   // now: 봉보다 새 체결가가 있으면 그 값으로
+  if (bars.length < 5 || bars[0].t > open) return null;   // 봉이 몇 개 안 되거나 앞이 비면(앱을 다시 켠 직후) 분봉으로는 모른다
   let pv = 0, v = 0;
   for (const b of bars) { pv += b.c * b.v; v += b.v; }
   const last = now, vwap = v ? pv / v : last;
   return last > bars[0].o && last > vwap;
 }
 
-// 1분봉으로 돌려 보기: 09:00 시가에 사서 익절·손절·11:00. 거래가 없으면 null
-function early(bars, tp, sl) {
-  const b = bars.filter((x) => x.t >= '0900' && x.t < '1100');
-  if (!b.length || b[0].t > '0905') return null;
+// 1분봉으로 돌려 보기: 시가에 사서 익절·손절·개장 2시간 뒤(11:00) 정리. 거래가 없으면 null
+function early(bars, tp, sl, late = 0) {
+  const at = (m) => hhmm(m + late).replace(':', ''), end = at(EXIT), b = bars.filter((x) => x.t >= at(540) && x.t < end);
+  if (!b.length || b[0].t > at(545)) return null;
   const e = b[0].o;
   for (const x of b) { if (x.l <= e * (1 + sl)) return { entry: e, r: sl, why: '손절', t: x.t }; if (x.h >= e * (1 + tp)) return { entry: e, r: tp, why: '익절', t: x.t }; }
-  return { entry: e, r: b.at(-1).c / e - 1, why: '시간', t: '1100' };
+  return { entry: e, r: b.at(-1).c / e - 1, why: '시간', t: end };
 }
 
 class FocusBook {
@@ -1602,7 +1606,9 @@ class FocusBook {
   // 그날 규칙: 1위와 나머지의 익절이 다를 수 있다
   tpOf(code) { const r = this.s.rules; return !r ? TP : code === this.s.codes[0] ? r.tp1 : r.tp; }
   get sl() { return this.s.rules?.sl ?? SL; }
-  get when() { return whenOf(this.s.rules || (this.s.sector ? null : this.rules())); }   // { from, to, exit } 분
+  get late() { return M.lateOf(M.dayKst(this.now())); }   // 오늘 장이 09:00보다 몇 분 늦게 열리나
+  get open() { return hhmm(540 + this.late).replace(':', ''); }
+  get when() { return whenOn(this.s.rules || (this.s.sector ? null : this.rules()), M.dayKst(this.now())); }   // { from, to, exit } 분
   // 이 몫의 종목: 오늘 고른 것 + 한 번이라도 산 것(전날 못 판 것도 언제든 팔 수 있게)
   get codes() { return [...new Set([...(this.s.codes || []), ...(this.s.owned || [])])]; }
   names() {
@@ -1636,7 +1642,7 @@ class FocusBook {
       if (!why) return false;
       this.#leave(p, c, why, src);
     } else {
-      if (m < this.when.from || m > this.when.to || (bars?.length && this.#late(bars)) || !(rising(bars || [], c) ?? above(q, c))) return false;
+      if (m < this.when.from || m > this.when.to || (bars?.length && this.#late(bars)) || !(rising(bars || [], c, this.open) ?? above(q, c))) return false;
       this.#enter(code, c, src);
     }
     this.save(s);
@@ -1660,14 +1666,14 @@ class FocusBook {
   exitOf(code) { const p = this.s.pos[code]; return p?.exit ? { why: p.why, touch: p.xTouch, at: p.xAt, src: p.xSrc, aim: p.why === '익절' ? p.entry * (1 + this.tpOf(code)) : p.why === '손절' ? p.entry * (1 + this.sl) : null } : null; }
 
   async tick() {
-    const now = this.now(), day = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(day), s = this.s;
+    const now = this.now(), day = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(day), s = this.s, L = this.late;
     if (s.day !== day) {
       if (s.day && s.sector) s.days = [...s.days, { day: s.day, sector: s.sector, from: s.from, codes: s.codes, alt: s.alt, ...(s.rules && { rules: s.rules, w: s.plan?.w, skip: s.skip, early: s.early }), ...(s.obs && { obs: s.obs }), trades: Object.entries(s.pos).map(([code, p]) => ({ code, ...p })) }].slice(-120);
-      Object.assign(s, { day, sector: null, codes: [], from: {}, pos: {}, alt: {}, note: null, rules: null, plan: null, skip: {}, early: null, lead: [], obs: null });
+      Object.assign(s, { day, sector: null, codes: [], from: {}, pos: {}, alt: {}, note: L ? `오늘은 장이 ${hhmm(540 + L)}에 열려요. ${hhmm(FROM + L)}에 살 종목을 정해요.` : null, rules: null, plan: null, skip: {}, early: null, lead: [], obs: null });
       this.save(s);
     }
-    if (w < 1 || w > 5 || m < 9 * 60 || now < this.nextAt) return;
-    if (s.sector || m < 9 * 60) this.nextAt = now + REFRESH_MS;   // 종목을 정하기 전에는 부를 때마다 본다(09:01을 놓치지 않게)
+    if (w < 1 || w > 5 || m < 9 * 60 + L || now < this.nextAt) return;
+    if (s.sector) this.nextAt = now + REFRESH_MS;   // 종목을 정하기 전에는 부를 때마다 본다(09:01을 놓치지 않게)
     this.error = null; this.noPrice = false;
     const t = `${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`;
     this.#observe(s, m);
@@ -1684,15 +1690,15 @@ class FocusBook {
       await Promise.all(alts.map(async ([code, a]) => { try { const c = await this.#last(code); if (c) for (const v of [a.plain, a.rb]) if (v && !v.exit) v.last = c; } catch { /* 마지막 가격으로 */ } }));
       for (const [, a] of alts) for (const v of [a.plain, a.rb]) if (v && !v.exit) { Object.assign(v, { exit: v.last ?? v.entry, exitT: t, why: '시간', r: (v.last ?? v.entry) / v.entry - 1 }); changed = true; }
       if (changed) this.save(s);
-      if (m >= Math.max(EX, EXIT) + 5 && s.lead?.length && !s.early && (this.earlyTry = (this.earlyDay === day ? this.earlyTry : 0) + 1) <= 5) { this.earlyDay = day; await this.#early(s); }
+      if (m >= Math.max(EX, EXIT + L) + 5 && s.lead?.length && !s.early && (this.earlyTry = (this.earlyDay === day ? this.earlyTry : 0) + 1) <= 5) { this.earlyDay = day; await this.#early(s); }
       return;
     }
-    if (!s.sector && m < FROM) { s.note = '09:01에 오늘 살 종목과 금액을 정해요.'; this.save(s); return; }
+    if (!s.sector && m < FROM + L) { s.note = `${hhmm(FROM + L)}에 오늘 살 종목과 금액을 정해요.`; this.save(s); return; }
     if (!s.sector && m <= TO) {
       const b = this.brief(), r = s.rules ||= this.rules();   // 순위를 기다리는 사이 규칙을 바꿔도 오늘은 처음 것
       const today = b?.day === day ? b : null;
       let movers = [], c = choose(today, [], this.universe(), r.n + SPARE, r.src);
-      if (!c.codes.length && m >= MOVERS_FROM && r.src !== 'earn') {
+      if (!c.codes.length && m >= MOVERS_FROM + L && r.src !== 'earn') {
         try { movers = await this.movers(); } catch (e) { this.error = `상승률 순위: ${e.message}`; }
         c = choose(null, movers, this.universe(), r.n + SPARE);
       }
@@ -1703,7 +1709,7 @@ class FocusBook {
         const a = allot(this.money(), c.codes.map((code) => ({ code, px: px[code] })), r), nb = a.codes.filter((k) => c.from[k] === '브리프').length, ne = a.codes.filter((k) => c.from[k] === '실적 발표').length;
         s.names = Object.fromEntries(movers.filter((x) => c.codes.includes(x.code)).map((x) => [x.code, x.name]));
         Object.assign(s, { sector: [ne && `실적 발표 ${ne}`, nb && `브리프 ${nb}`, a.codes.length - nb - ne && `장 초반 강세 ${a.codes.length - nb - ne}`].filter(Boolean).join(' · ') || '살 수 있는 종목 없음', codes: a.codes, from: c.from, note: a.codes.length ? null : '단타 돈으로 1주를 살 수 있는 종목이 없어요. 비율이나 한 종목 한도를 올려 주세요.', rules: r, plan: { w: a.w, cap: r.cap }, skip: a.skip, lead: choose(today, [], this.universe(), EARLY.n).codes });
-      } else s.note = r.src === 'earn' ? (Array.isArray(today?.earn) ? `어제 장 마감 뒤 실적을 낸 큰 회사가 없어 오늘은 단타를 쉬어요.` : `실적 발표 자료를 아직 못 받았어요(${hhmm(TO)}까지 다시 봐요).`) : m < MOVERS_FROM ? '모닝 브리프가 없어 09:10에 장 초반 강세 종목으로 골라요.' : `고를 종목을 아직 못 찾았어요(${hhmm(TO)}까지 다시 시도해요).`;
+      } else s.note = r.src === 'earn' ? (Array.isArray(today?.earn) ? `어제 장 마감 뒤 실적을 낸 큰 회사가 없어 오늘은 단타를 쉬어요.` : `실적 발표 자료를 아직 못 받았어요(${hhmm(TO)}까지 다시 봐요).`) : m < MOVERS_FROM + L ? `모닝 브리프가 없어 ${hhmm(MOVERS_FROM + L)}에 장 초반 강세 종목으로 골라요.` : `고를 종목을 아직 못 찾았어요(${hhmm(TO)}까지 다시 시도해요).`;
     }
     if (!s.sector) { if (m > TO && !/쉬어요/.test(s.note || '')) s.note = `${hhmm(TO)}까지 조건에 맞는 종목이 없어 오늘은 못 샀어요.`; this.save(s); return; }
     this.#observe(s, m);
@@ -1716,7 +1722,7 @@ class FocusBook {
       try { if (p) c = await this.#last(code); else bars = await this.bars(code); } catch (e) { if (p) { this.error = `${code} 가격: ${e.message}`; continue; } bars = []; this.barErr = e.message; }
       if (s.pos[code] && !p) continue;   // 기다리는 사이 실시간 쪽에서 샀다
       if (!p) {
-        const up = rising(bars);
+        const up = rising(bars, undefined, this.open);
         if (up == null) {   // 분봉을 못 받았거나 앞이 비었으면 한투가 주는 시가·평균가로 같은 규칙을 본다
           let q = null;
           try { q = await this.snap(code); } catch (e) { this.error = `${code} 시세: ${e.message}`; }
@@ -1724,7 +1730,7 @@ class FocusBook {
           continue;
         }
         if (this.#late(bars)) { this.error = `${code} 분봉이 ${this.#late(bars)}분 늦어요`; continue; }   // 오래된 분봉으로는 사지 않음
-        if (up) { c = await this.#last(code, bars); if (c && rising(bars, c) && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, c, '점검'); this.#tell(code); } }
+        if (up) { c = await this.#last(code, bars); if (c && rising(bars, c, this.open) && !s.pos[code] && M.minuteKst(this.now()) <= TO) { this.#enter(code, c, '점검'); this.#tell(code); } }
         continue;
       }
       if (!c) { this.error = `${code} 지금 가격을 못 받았어요`; continue; }   // 오래된 가격으로는 팔지 않음
@@ -1738,7 +1744,7 @@ class FocusBook {
   }
   // 정한 시각에서 2분 안에 본 것만 적는다(늦게 켜졌으면 비워 둔다)
   #observe(s, m) {
-    const at = OBS.find((x) => m >= x && m < x + 2);
+    const k = m - this.late, at = OBS.find((x) => k >= x && k < x + 2);
     if (!at || !s.sector) return;
     try {   // 기록이 안 돼도 매매는 이어 간다
       const row = Object.fromEntries(s.codes.filter((c) => !s.obs?.[at]?.[c]).map((c) => [c, this.tape(c)]).filter(([, x]) => x));
@@ -1767,7 +1773,7 @@ class FocusBook {
     const w = weights(EARLY), list = [];
     for (const [i, code] of s.lead.entries()) {
       let bars; try { bars = await this.bars(code); } catch { return; }   // 다음 차례에 다시
-      const x = early(bars, i ? EARLY.tp : EARLY.tp1, EARLY.sl);
+      const x = early(bars, i ? EARLY.tp : EARLY.tp1, EARLY.sl, this.late);
       if (x) list.push({ code, rank: i + 1, w: w[i], ...x });
     }
     const sum = list.reduce((a, x) => a + x.w, 0);
@@ -1786,7 +1792,7 @@ class FocusBook {
     if (this.s.day !== day) return [];
     return Object.entries(this.s.pos).filter(([, p]) => !p.exit).map(([code, p]) => ({ code, t: p.t, touch: p.sig, at: p.at, src: p.src }));
   }
-  view() { return { ...this.s, obs: undefined, days: this.s.days.map(({ obs, ...d }) => d), names: this.names(), rules: { ...(this.s.rules || (this.s.sector ? { tp: TP, tp1: TP, sl: SL, n: 5 } : this.rules())), from: verOf(this.s.rules || {}) === 'r2' || (this.s.sector && !this.s.rules) ? '09:10' : hhmm(this.when.from), to: hhmm(this.when.to), exit: hhmm(this.when.exit) }, ranks: this.ranks(), error: this.error || null }; }
+  view() { return { ...this.s, obs: undefined, days: this.s.days.map(({ obs, ...d }) => d), names: this.names(), rules: { ...(this.s.rules || (this.s.sector ? { tp: TP, tp1: TP, sl: SL, n: 5 } : this.rules())), from: verOf(this.s.rules || {}) === 'r2' || (this.s.sector && !this.s.rules) ? '09:10' : hhmm(this.when.from), to: hhmm(this.when.to), exit: hhmm(this.when.exit), way: wayOf(this.s.rules || (this.s.sector ? null : this.rules())) }, open: 540 + this.late, ranks: this.ranks(), error: this.error || null }; }
 }
 
 // 네이버 상승률 순위(코스피·코스닥) → [{ code, name, r, value(백만원), cap(억원) }]
@@ -3214,7 +3220,7 @@ class KisEngine extends Engine {
     s.sideQty = this.sideLeft();   // 0이어야 전량 매도 끝
     // 손실 감시는 일봉이 없어도 장중이면 증권사 잔고로 한다
     const mk = M.minuteKst(this.now()), wd = M.weekday(today);
-    if (s.marketDate === today || (wd >= 1 && wd <= 5 && mk >= 9 * 60 && mk <= 15 * 60 + 30)) this.checkRisk();
+    if (s.marketDate === today || (wd >= 1 && wd <= 5 && mk >= 9 * 60 + M.lateOf(today) && mk <= 15 * 60 + 30)) this.checkRisk();
     if (s.marketDate) this.recordEquity();
   }
 
@@ -3227,7 +3233,7 @@ class KisEngine extends Engine {
   async trade(today, quotesOk) {
     // 외부 시세가 끊기거나 늦어도 정지 상태의 전량 매도는 증권사 시세만으로 진행한다.
     const m = M.minuteKst(this.now()), w = M.weekday(today);
-    const sellOnly = this.s.liquidate && w >= 1 && w <= 5 && m >= OPEN && m <= CLOSE;
+    const sellOnly = this.s.liquidate && w >= 1 && w <= 5 && m >= OPEN + M.lateOf(today) && m <= CLOSE;
     if (!(quotesOk && this.canTrade()) && !sellOnly) return;
     const want = this.wants();
     if (!want || this.now() - this.s.lastSentAt < SETTLE_MS) return;
@@ -4240,7 +4246,7 @@ class Lab {
     for (const st of this.strategies) {
       const b = s.books[st.id] || (s.books[st.id] = { ...L.newBook(CASH), start: first ? s.start : fresh, lastDay: null, curve: [], fills: [], count: 0 });
       const from = b.lastDay || M.addDays(b.start, -1);
-      for (const d of days.filter((x) => x > from && x >= b.start && (x < today || (x === today && minute >= FILL_AT)))) {
+      for (const d of days.filter((x) => x > from && x >= b.start && (x < today || (x === today && minute >= FILL_AT + M.lateOf(today))))) {
         const before = {}, bar = {}, last = {};
         for (const c of st.codes) {
           before[c] = data[c].filter((x) => x.t < d); bar[c] = data[c].find((x) => x.t === d);
@@ -4332,6 +4338,7 @@ class KisLive {
   get noticeOn() { return this.alive && this.notice; }
 
   #inHours(now = this.now()) { const w = M.weekday(M.dayKst(now)), m = M.minuteKst(now); return w >= 1 && w <= 5 && m >= FROM && m <= TO; }
+  #open() { return OPEN + M.lateOf(M.dayKst(this.now())); }   // 오늘 장이 열리는 분
   // 볼 종목. 앞에 있는 것이 먼저다. hot: 1분봉까지 미리 채울 종목(한투 조회를 아끼려고 필요한 것만)
   setCodes(list, hot = list) {
     this.hot = hot;
@@ -4432,7 +4439,7 @@ class KisLive {
     if (ok) {
       this.okN++; this.error = null;
       if (h.tr_id === NOTICE && b.output?.key) { this.cipher = { key: b.output.key, iv: b.output.iv }; const first = !this.notice; this.notice = !/UNSUBSCRIBE/i.test(msg); if (first) this.onReady(); }
-      if (h.tr_id === TICK && !/UNSUBSCRIBE/i.test(msg) && this.want.includes(h.tr_key)) { const x = this.#book(h.tr_key); x.ok = true; x.subAt = this.now(); x.c = null; if (M.minuteKst(x.subAt) < OPEN) x.full = { day: this.day, to: OPEN }; else if (this.hot.includes(h.tr_key)) this.fill(h.tr_key); }
+      if (h.tr_id === TICK && !/UNSUBSCRIBE/i.test(msg) && this.want.includes(h.tr_key)) { const x = this.#book(h.tr_key); x.ok = true; x.subAt = this.now(); x.c = null; if (M.minuteKst(x.subAt) < this.#open()) x.full = { day: this.day, to: this.#open() }; else if (this.hot.includes(h.tr_key)) this.fill(h.tr_key); }
       if (h.tr_id === TICK && /UNSUBSCRIBE/i.test(msg)) Object.assign(this.#book(h.tr_key), { ok: false, c: null });
       return;
     }
@@ -4467,11 +4474,12 @@ class KisLive {
     const code = f[0], t = f[1], c = +f[2], v = +f[12] || 0, day = M.dayKst(this.now()).replace(/-/g, '');
     if (!(c > 0) || !/^\d{6}$/.test(t || '') || (f[33] && f[33] !== day)) return;
     if (!this.want.includes(code)) return;   // 뺀 종목의 늦은 체결
+    const k = t.slice(0, 4);
+    if (k < hhmm(this.#open())) return;   // 장 시작 전 시간외 체결(전날 종가)은 가격으로도 봉으로도 쓰지 않는다
     const x = this.#book(code);
     if (x.t && t < x.t) return;   // 순서가 뒤바뀐 오래된 체결
     Object.assign(x, { ok: true, c, t, at: this.now(), r: Number.isFinite(+f[5]) ? +(+f[5] / 100).toFixed(6) : null, vw: +f[6] || null, o: +f[7] || null, tape: [18, 22, 38, 39, 42].map((i) => (f[i] !== '' && Number.isFinite(+f[i]) ? +f[i] : null)) });   // 체결강도, 매수 비율, 매도 잔량, 매수 잔량, 전일 같은 시각 대비 거래량(%)
-    const k = t.slice(0, 4);
-    if (k >= '0900' && k <= '1530') {
+    if (k <= '1530') {
       const b = x.bars.get(k);
       if (!b) x.bars.set(k, { t: k, o: c, h: c, l: c, c, v }); else { b.h = Math.max(b.h, c); b.l = Math.min(b.l, c); b.c = c; b.v += v; }
     }
@@ -4487,13 +4495,14 @@ class KisLive {
   async #fill(code) {
     const day = M.dayKst(this.now()), x = this.#book(code);
     let hour = Math.min(M.minuteKst(this.now()), CLOSE), now0 = hour;
-    if (hour < OPEN) return;
+    const open = this.#open();
+    if (hour < open) return;
     const have = x.full && x.full.day === day ? x.full.to : null;   // 이 분까지는 이미 다 받았다
     for (let page = 0; page < 14; page++) {
       const add = await this.minutes(code, day, hhmm(hour) + '00');
       const live = x.subAt && x.ok ? M.minuteKst(x.subAt) : 9999;    // 등록한 다음 분부터는 실시간 봉이 맞다
-      for (const b of add) if (mins(b.t) <= live || !x.bars.has(b.t)) x.bars.set(b.t, b);
-      if (!add.length || add[0].t <= '0900' || (have != null && mins(add[0].t) <= have)) break;
+      for (const b of add) if (mins(b.t) >= open && (mins(b.t) <= live || !x.bars.has(b.t))) x.bars.set(b.t, b);
+      if (!add.length || mins(add[0].t) <= open || (have != null && mins(add[0].t) <= have)) break;
       hour = mins(add[0].t) - 1;
     }
     x.full = { day, to: now0 - 1 }; x.fillAt = this.now();
@@ -4678,6 +4687,12 @@ const addDays = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5)
 const weekday = (day) => new Date(day + 'T00:00:00Z').getUTCDay();
 const mondayOf = (day) => addDays(day, -((weekday(day) + 6) % 7));
 
+// 정규장이 09:00보다 늦게 열리는 날과 늦춰지는 분. 마감은 15:30 그대로인 날만 넣는다(수능일처럼 마감도 바뀌는 날은 따로 다뤄야 한다)
+// 2027-01-04: 한국거래소 2026-12-17 발표, 개장식으로 10:00 개장·15:30 마감. 새해 첫 거래일은 해마다 발표를 보고 넣는다
+const LATE = { '2027-01-04': 60 };
+const lateOf = (day) => LATE[day] || 0;
+const lateSoon = (day) => Object.keys(LATE).sort().find((d) => d >= day && d <= addDays(day, 7)) || null;   // 일주일 안에 있으면 미리 알려 준다
+
 function parseBars(xml) {
   const bars = [];
   for (const m of xml.matchAll(/<item data="(\d{8})\|([\d.]+)\|([\d.]+)\|([\d.]+)\|([\d.]+)\|(\d+)"/g)) {
@@ -4704,7 +4719,7 @@ async function fetchAll(codes, count) {
   return Object.fromEntries(codes.map((c, i) => [c, list[i]]));
 }
 
-module.exports = { isoKst, dayKst, minuteKst, addDays, weekday, mondayOf, parseBars, fetchAll };
+module.exports = { isoKst, dayKst, minuteKst, addDays, weekday, mondayOf, lateOf, lateSoon, parseBars, fetchAll };
 
 });
 __def("paper", function (module, exports, require, __dirname) {
@@ -4736,7 +4751,7 @@ class PaperBroker {
   }
   async price(code) { return (await this.quote(code)).c; }
   #day() { return M.dayKst(this.now()); }
-  #session() { const m = M.minuteKst(this.now()), w = M.weekday(this.#day()); return w >= 1 && w <= 5 && m >= OPEN && m < CLOSE; }
+  #session() { const m = M.minuteKst(this.now()), w = M.weekday(this.#day()); return w >= 1 && w <= 5 && m >= OPEN + M.lateOf(this.#day()) && m < CLOSE; }
   #open(code) { const day = this.#day(); return this.s.orders.filter((o) => o.day === day && o.open && (!code || o.code === code)); }
   #match(code, q) {
     if (!this.#session()) return;
@@ -4887,7 +4902,8 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
         ...(got && p.exit > 0 && keep(code, look(code, p))),
         alt: a ? { plain: vr(a.plain), rb: vr(a.rb), rbT: a.rb?.t || null } : null };
     });
-    top5 = { rule: [...(fb.rules?.id ? [verOf(fb.rules)] : []), fb.rules?.tp1 ?? 0.03, fb.rules?.tp ?? 0.03, Math.abs(fb.rules?.sl ?? 0.02), ...(wayOf(ruleMin(fb.rules)) ? [wayOf(ruleMin(fb.rules))] : [])].join('/'), end: hhmm(whenOf(ruleMin(fb.rules)).exit).replace(':', ''), basis: fb.sector || null, note: fb.note || null, ...mine, picks, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
+    const way = fb.rules?.way ?? wayOf(ruleMin(fb.rules));   // 장이 늦게 열린 날도 규칙은 같으니 정한 시각으로 묶는다
+    top5 = { rule: [...(fb.rules?.id ? [verOf(fb.rules)] : []), fb.rules?.tp1 ?? 0.03, fb.rules?.tp ?? 0.03, Math.abs(fb.rules?.sl ?? 0.02), ...(way ? [way] : [])].join('/'), end: hhmm(whenOf(ruleMin(fb.rules)).exit).replace(':', ''), basis: fb.sector || null, note: fb.note || null, ...mine, picks, held: (fx?.held || []).length, error: fx?.error || null, halted: fx?.halted || null };
     const bought = picks.filter((p) => p.t && !p.missed), win = bought.filter((p) => p.r > 0).length;
     notes.push(bought.length ? `단타: ${bought.length}종목 매수, ${win}개 이익 · 몫 ${pct(top5.ret)}.` : picks.some((p) => p.missed) ? '단타: 신호는 났지만 주문이 체결되지 않아 못 샀어요.' : `단타: ${fb.codes?.length ? '오르는 종목이 없어 사지 않았어요.' : fb.note || '오늘 고른 종목이 없어요.'}`);
     if (top5.error) notes.push(`단타 주문 오류: ${top5.error}`);
@@ -5057,7 +5073,7 @@ class SectorLab {
     const inWin = w >= 1 && w <= 5 && m >= 7 * 60 + 20 && m <= 15 * 60 + 30;
     const key = inWin ? "nextBriefAt" : "nextBriefIdleAt";   // 창 안(10분)과 창 밖(1시간) 간격을 따로 센다
     if ((!inWin && this.s.brief) || t < (this[key] || 0)) return;
-    this[key] = t + (!inWin ? 60 : m >= 8 * 60 + 30 && m <= 9 * 60 + 8 ? 2 : 10) * 60e3;   // 종목을 정하기 직전에는 자주
+    this[key] = t + (!inWin ? 60 : m >= 8 * 60 + 30 && m <= 9 * 60 + 8 + M.lateOf(today) ? 2 : 10) * 60e3;   // 종목을 정하기 직전에는 자주
     try {
       const b = await this.brief();
       if (b?.v === 1 && b.day && (!this.s.brief || b.day > this.s.brief.day)) {
@@ -5076,13 +5092,13 @@ class SectorLab {
   }
   // 08:55가 넘어도 오지 않으면 하루 한 번 알린다
   #missing(today, m, title, text) {
-    if (m < 8 * 60 + 55 || m > 9 * 60 + 8 || this.s.missDay === today) return;
+    if (m < 8 * 60 + 55 || m > 9 * 60 + 8 + M.lateOf(today) || this.s.missDay === today) return;
     this.s.missDay = today; this.save(this.s); this.notify(title, text);
   }
-  // 08:30 재확인(같은 날 두 번째 브리프, rev 2)이 올라오면 바꾼다. 종목은 09:01에 정하므로 09:00까지만 본다
+  // 08:30 재확인(같은 날 두 번째 브리프, rev 2)이 올라오면 바꾼다. 종목은 개장 1분 뒤에 정하므로 장이 열릴 때(09:00)까지만 본다
   async #recheck(t, today, m) {
     const old = this.s.brief;
-    if (old.rev > 1 || m < 8 * 60 + 30 || m > 9 * 60 || t < (this.nextRecheckAt || 0)) return;
+    if (old.rev > 1 || m < 8 * 60 + 30 || m > 9 * 60 + M.lateOf(today) || t < (this.nextRecheckAt || 0)) return;
     this.nextRecheckAt = t + 2 * 60e3;
     try {
       const b = await this.brief();
@@ -5476,7 +5492,7 @@ const { chart, RANGES, EquityLog } = require('./chart');
 const { Kis } = require('./kis');
 const { KbFeed } = require('./kb');
 const { PaperBroker } = require('./paper');
-const { DayRules } = require('./day-rules');
+const { DayRules, whenOn, hhmm } = require('./day-rules');
 const { KisEngine } = require('./kis-engine');
 const { Lab } = require('./lab');
 const { MarketGate } = require('./market-gate');
@@ -5652,7 +5668,7 @@ async function refreshUniverse(active) {
 let staleWarned = null, loopStartedAt = Date.now();
 function stallCheck(active) {
   const s = engine?.s, last = s?.lastCheckAt ? Date.parse(s.lastCheckAt) : 0, m = M.minuteKst();
-  if (!active || mode !== 'trade' || Date.now() - loopStartedAt < 5 * 60e3 || m < 9 * 60 + 5 || m > 15 * 60 + 20 || !(engine instanceof KisEngine)) return;
+  if (!active || mode !== 'trade' || Date.now() - loopStartedAt < 5 * 60e3 || m < 9 * 60 + 5 + M.lateOf(M.dayKst()) || m > 15 * 60 + 20 || !(engine instanceof KisEngine)) return;
   const late = Date.now() - last > 5 * 60e3;
   if (late && staleWarned !== M.dayKst()) {
     staleWarned = M.dayKst();
@@ -5675,7 +5691,7 @@ function loop() { return looping ||= runLoop().finally(() => { looping = null; }
 async function runLoop() {
   if (!engine) throw new Error('init 전입니다.');
   const now = Date.now(), m = M.minuteKst(now), w = M.weekday(M.dayKst(now));
-  const active = w >= 1 && w <= 5 && m >= 9 * 60 && m <= 15 * 60 + 45;
+  const openM = 9 * 60 + M.lateOf(M.dayKst(now)), active = w >= 1 && w <= 5 && m >= openM && m <= 15 * 60 + 45;   // 새해 첫 거래일은 10:00
   if (active && nextEngineAt - now > 60e3) nextEngineAt = 0;   // 장외 간격으로 잡힌 예약은 장이 열리면 바로 당긴다
   const jobs = [];
   // 신호 갱신이 실패해도 주문 관리·청산은 계속(새 매수만 막음)
@@ -5698,11 +5714,11 @@ async function runLoop() {
     if (mode !== 'trade') { if (engine.observe) jobs.push(engine.observe()); }
     else jobs.push(engine.tick().then(() => {
       const s = engine.s, t = M.minuteKst(), fresh = s.lastCheckAt && Date.parse(s.lastCheckAt) >= now - 1000;
-      if (fresh && !s.lastError && s.marketDate === M.dayKst() && t >= 9 * 60 && t <= 15 * 60 + 35) equityLog.add(s.lastCheckAt, engine.equity());
+      if (fresh && !s.lastError && s.marketDate === M.dayKst() && t >= openM && t <= 15 * 60 + 35) equityLog.add(s.lastCheckAt, engine.equity());
     }));
   }
   extra ||= extras(now, active).finally(() => { extra = null; });
-  if (!active) jobs.push(Promise.race([extra, new Promise((r) => setTimeout(r, Math.min(150e3, m < 540 ? (540 - m) * 60e3 : 150e3)))]));   // 길어지면 놓아 주고 다음 차례에 이어 기다린다(09:00에는 매매를 시작하고, 앱은 180초를 멈춤으로 본다)
+  if (!active) jobs.push(Promise.race([extra, new Promise((r) => setTimeout(r, Math.min(150e3, m < openM ? Date.parse(`${M.dayKst(now)}T${hhmm(openM)}:00+09:00`) - Date.now() : 150e3)))]));   // 길어지면 놓아 주고 다음 차례에 이어 기다린다(09:00에는 매매를 시작하고, 앱은 180초를 멈춤으로 본다)
 
   const res = await Promise.allSettled(jobs);
   for (const r of res) if (r.status === 'rejected') console.error(r.reason);
@@ -5807,7 +5823,9 @@ async function company(code) {
 }
 
 // 지금 바꾼 규칙을 언제부터 쓰는지: 오늘 종목을 정하기 전(09:01)이면 오늘부터
-function rulesFrom() { const w = M.weekday(M.dayKst()), m = M.minuteKst(), s = focusBook?.s; return w >= 1 && w <= 5 && m <= dayRules.cur.to && !(s?.day === M.dayKst() && s.sector) ? 'today' : 'next'; }
+function rulesFrom() { const w = M.weekday(M.dayKst()), m = M.minuteKst(), s = focusBook?.s; return w >= 1 && w <= 5 && m <= whenOn(dayRules.cur, M.dayKst()).to && !(s?.day === M.dayKst() && (s.sector || s.rules)) ? 'today' : 'next'; }
+// 일주일 안에 장이 늦게 열리는 날이 있으면 그날 시각
+function lateDay() { const day = M.lateSoon(M.dayKst()); if (!day) return null; const w = day === M.dayKst() && focusBook?.s.day === day ? focusBook.when : whenOn(dayRules.cur, day); return { day, open: hhmm(540 + M.lateOf(day)), from: hhmm(w.from), to: hhmm(w.to), exit: hhmm(w.exit) }; }
 async function probe(k) {
   try {
     if (!ready(k)) throw new Error('키를 모두 넣어 주세요.');
@@ -5820,7 +5838,7 @@ async function probe(k) {
 const known = (code) => /^\d{6}$/.test(code || '') && !!nameFor(code);
 function allocView() {
   const total = engine.equity?.() || 0;
-  return { ...alloc.view(), total: Math.round(total), value: desk ? { top5: Math.round(desk.value('top5')), direct: Math.round(desk.value('direct')) } : null, flat: desk ? desk.flat('top5') : true, rules: dayRules.view(), when: rulesFrom(),
+  return { ...alloc.view(), total: Math.round(total), value: desk ? { top5: Math.round(desk.value('top5')), direct: Math.round(desk.value('direct')) } : null, flat: desk ? desk.flat('top5') : true, rules: dayRules.view(), when: rulesFrom(), late: lateDay(),
     trades: desk ? desk.s.fills.filter((f) => f.sleeve === 'direct').slice(0, 60) : [], direct: desk ? desk.view().direct : null };
 }
 
@@ -5844,7 +5862,7 @@ async function route(method, path, query, b) {
     for (const c of codes) { const p = live?.price(c) || (restQ.get(c)?.q && Date.now() - restQ.get(c).at < 60e3 ? restQ.get(c).q : null); if (p) items[c] = { c: p.c, r: p.r, at: M.isoKst(p.at), src: p.src }; }
     if (live && M.minuteKst() >= 540 && M.minuteKst() <= 930) for (const c of codes) if (!live.price(c) && M.weekday(M.dayKst()) % 6 && !(Date.now() - restQ.get(c)?.at < 15e3)) quoteOf(c).catch(() => {});
     const bars = query.get('bars') ? Object.fromEntries((book?.codes || []).map((c) => [c, (live?.barsNow(c) || []).map((b) => [b.t, b.o, b.h, b.l, b.c])])) : undefined;
-    return { book, exec, bars, live: { ...(live ? live.view() : { state: 'off' }), broker: info }, open: !!desk?.marketOpen(), quotes: Object.keys(items).length ? { at: M.isoKst(), items } : null };
+    return { book, exec, bars, late: lateDay(), live: { ...(live ? live.view() : { state: 'off' }), broker: info }, open: !!desk?.marketOpen(), quotes: Object.keys(items).length ? { at: M.isoKst(), items } : null };
   }
   if (key === 'GET /api/fills') return { fills: desk ? desk.s.fills.map((f) => ({ ...f, sleeve: f.sleeve || 'top5', name: nameFor(f.code) || focusBook?.view()?.names?.[f.code] || f.code })) : [] };   // 기록 탭
   if (key === 'GET /api/find') {   // 종목 찾기(이름·코드)
