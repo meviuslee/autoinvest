@@ -847,7 +847,7 @@ class Desk {
     catch (e) {
       if (!e.definite) { it.lost = true; this.nextSync = 0; this.save(this.s); this.#find(1500); throw e; }   // 접수됐을 수도 있다: 내역에서 찾는다
       this.s.intents = this.s.intents.filter((x) => x !== it);
-      if (e.code === 'EGW00201') c[side === 'buy' ? 'buys' : 'sells']--;
+      if (e.busy) c[side === 'buy' ? 'buys' : 'sells']--;
       this.save(this.s);
       throw e;
     }
@@ -3245,6 +3245,7 @@ __def("kis", function (module, exports, require, __dirname) {
 // 한국투자증권 Open API. 모의투자 서버 전용(실전 주소와 실전 거래 ID는 넣지 않는다).
 const HOST = 'https://openapivts.koreainvestment.com:29443';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BUSY = ['EGW00201', 'EGW00215'];   // 초당 한도 초과: 접속 창구(201), 모의투자 원장(215)
 const plainId = (v) => String(v).replace(/^0+/, '');
 // definite: 증권사가 분명히 거절했거나 보내지 않은 경우. 그 외 실패는 접수됐을 수도 있다.
 const definite = (msg) => Object.assign(new Error(msg), { definite: true });
@@ -3275,26 +3276,25 @@ class Kis {
     this.running = true;
     try {
       while (this.jobs.length) {
-        const wait = this.last + this.gapMs - Date.now();
-        if (wait > 0) { await sleep(wait); continue; }
+        const wait = Math.max(this.last + this.gapMs, this.jobs[0].after || 0) - Date.now();
+        if (wait > 0) { await sleep(Math.min(wait, 100)); continue; }   // 짧게 끊어 자서, 쉬는 동안 들어온 급한 주문이 앞서게 한다
         const j = this.jobs.shift();
-        try { j.ok(await this.#send(j.path, j.init, j.guard)); } catch (e) { j.no(e); }
+        try { j.ok(await this.#send(j)); }
+        catch (e) {
+          if (!e.busy || (j.tries = (j.tries || 0) + 1) > 3) { j.no(e); continue; }
+          j.after = Date.now() + this.retryMs * j.tries;
+          const at = this.jobs.findIndex((x) => +x.urgent <= +j.urgent);   // 같은 급끼리는 원래 순서대로
+          this.jobs.splice(at < 0 ? this.jobs.length : at, 0, j);
+        }
       }
     } finally { this.running = false; }
   }
   // 간격은 보낸 때와 응답 받은 때 둘 다에서 잰다(응답이 늦으면 다음 요청이 바로 붙어 초당 한도에 걸린다).
-  // 초당 한도 초과(EGW00201)는 증권사가 받지 않은 요청이라, 쉬었다 다시 보내도 중복 주문이 되지 않는다.
-  async #send(path, init, guard) {
-    for (let attempt = 0; ; attempt++) {
-      if (attempt) { const wait = this.last + this.gapMs - Date.now(); if (wait > 0) await sleep(wait); }
-      if (guard && !guard()) throw definite('정지되어 주문을 보내지 않았습니다.');
-      this.last = Date.now();
-      try { return await this.#once(path, init); }
-      catch (e) {
-        if (e.code !== 'EGW00201' || attempt >= 3) throw e;
-        await sleep(this.retryMs * (attempt + 1));
-      } finally { this.last = Math.max(this.last, Date.now()); }
-    }
+  // 초당 한도 초과(BUSY)는 증권사가 받지 않은 요청이라, 쉬었다 다시 보내도 중복 주문이 되지 않는다.
+  async #send({ path, init, guard }) {
+    if (guard && !guard()) throw definite('정지되어 주문을 보내지 않았습니다.');
+    this.last = Date.now();
+    try { return await this.#once(path, init); } finally { this.last = Math.max(this.last, Date.now()); }
   }
   async #once(path, init) {
     let r, body;
@@ -3304,7 +3304,7 @@ class Kis {
       const code = body.error_code || body.msg_cd || r.status;
       if (['EGW00121', 'EGW00123'].includes(code)) this.token = null;   // 만료된 토큰은 다음에 새로 받는다
       const msg = `한투 오류 ${code}: ${(body.error_description || body.msg1 || '알 수 없는 오류').trim()}`;
-      throw Object.assign(body.rt_cd || body.error_code ? definite(msg) : new Error(msg), { code });
+      throw Object.assign(body.rt_cd || body.error_code ? definite(msg) : new Error(msg), { code, busy: BUSY.includes(code) });
     }
     return { body, more: ['M', 'F'].includes(r.headers.get('tr_cont')) };
   }
@@ -3318,7 +3318,7 @@ class Kis {
     const { body } = await this.#request('/oauth2/tokenP', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ grant_type: 'client_credentials', appkey: this.appKey, appsecret: this.appSecret }),
-    });
+    }, undefined, 2);   // 토큰이 없으면 급한 매도도 못 나간다
     if (!body.access_token || !(body.expires_in > 0)) throw new Error('한투 토큰을 받지 못했습니다.');
     this.token = { value: body.access_token, expires: Date.now() + body.expires_in * 1000 };
     this.onToken(this.token);
