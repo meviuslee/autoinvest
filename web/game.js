@@ -103,7 +103,7 @@
     const sold = mine.filter((f) => f.side === 'sell' && Number.isFinite(f.pnl)), won = sold.reduce((a, f) => a + (f.gross ?? f.pnl), 0);
     return [
       ['모닝 브리프 받기', 'report', ...(b === undefined ? ['wait', '확인하는 중'] : b?.day === day ? ['done', `후보 ${b.picks?.length || 0}종목`] : m < 535 ? ['wait', '07:30쯤'] : ['skip', '오늘은 안 왔어요'])],
-      ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 550 ? ['wait', '09:10~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
+      ['단타 매수', 'daytrade', ...(n ? ['done', `${n}종목 샀어요`] : !UI.focus ? ['wait', '확인하는 중'] : off ? ['skip', '단타를 쓰지 않아요'] : stopped ? ['skip', '단타를 멈춰 뒀어요'] : m < 541 ? ['wait', '09:01~09:30'] : m <= 572 ? ['now', '오르는 종목 찾는 중'] : ['skip', '오늘은 산 종목이 없어요'])],
       ['단타 정리하기', 'daytrade', ...(held ? ['now', x.halted ? `${held}종목 파는 중` : `${held}종목 보유 중 · 11:00까지`] : sold.length ? ['done', swon(won), tone(won)] : !UI.focus ? ['wait', '확인하는 중'] : off || stopped || m > 572 ? ['skip', '팔 종목이 없어요'] : ['wait', '11:00까지'])],
       ['매매 리포트 쓰기', 'report', ...(reports?.[0]?.day === day ? (reports[0].part ? ['now', '중간까지 · 16:00 마무리'] : ['done', '다 썼어요']) : m < 660 ? ['wait', '11:00 뒤'] : m < 960 ? ['now', '지금 쓸 수 있어요'] : ['now', '쓰는 중'])]
     ];

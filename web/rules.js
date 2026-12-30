@@ -35,7 +35,7 @@
     $('dr-bars').replaceChildren(...ws.map((w, i) => { const li = el('li'), bar = el('i'); bar.style.width = `${w / top * 100}%`; const t = el('span', 'dr-bar'); t.append(bar); li.append(el('b', '', `${i + 1}위`), t, el('span', 'dr-won', money > 0 ? `${num(w * money / 1e4)}만원` : `${(w * 100).toFixed(0)}%`)); return li; }));
     const T = v.total, all = ws.reduce((a, x) => a + x, 0) * Math.abs(to.sl) * (money || 0), a = need(to.tp1), b = need(to.tp);
     $('dr-note').textContent = `10번 중 ${(a / 10).toFixed(1)}번${b !== a ? `(1위), ${(b / 10).toFixed(1)}번(나머지)` : ''} 넘게 이겨야 본전이에요(수수료·세금 포함).${all > 0 && T > 0 ? ` 모두 손절되면 약 ${num(all / 1e4)}만원, 계좌의 ${(all / T * 100).toFixed(1)}%\u2060가 줄어요.` : ''}`;
-    $('dr-when').textContent = v.when === 'today' ? '지금 저장하면 오늘 09:10에 종목을 정할 때부터 써요.' : '지금 저장하면 다음 거래일 09:10부터 써요. 오늘 산 종목은 처음 규칙대로 팔아요.';
+    $('dr-when').textContent = v.when === 'today' ? '지금 저장하면 오늘 09:01에 종목을 정할 때부터 써요.' : '지금 저장하면 다음 거래일 09:01부터 써요. 오늘 산 종목은 처음 규칙대로 팔아요.';
     $('dr-go').disabled = !dirty || busy; $('dr-go').textContent = dirty ? '이 규칙으로 바꾸기' : '지금 규칙이에요';
     $('dr-def').hidden = same(to, pick(v.rules.def));
     const h = v.rules.hist || [], d = $('dr-hist'); d.hidden = !h.length;

@@ -57,7 +57,7 @@
   }
   const nonce = UI.nonce = () => [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-  // 장 전: 오늘 브리프가 고른 후보와 이유. 09:10에 엔진이 정하면 그 목록으로 바뀐다(엔진도 같은 브리프를 먼저 쓴다)
+  // 장 전: 오늘 브리프가 고른 후보와 이유. 09:01에 엔진이 정하면 그 목록으로 바뀐다(엔진도 같은 브리프를 먼저 쓴다)
   function plan(b) {
     const m = window.Brief;
     return m?.day !== today() || !m.picks?.length || (b.day === today() && b.codes?.length) || mins() > 9 * 60 + 30 ? null : m;
@@ -66,7 +66,7 @@
     const ul = el('ul', 'fx-list');
     for (const [i, c] of m.picks.entries()) {
       const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name; li.tabIndex = 0; li.setAttribute('role', 'button');
-      li.append(named(i + 1, name), el('span', 'fx-state muted', i < (UI.focus?.book?.rules?.n || 10) ? '09:10부터 확인' : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
+      li.append(named(i + 1, name), el('span', 'fx-state muted', i < (UI.focus?.book?.rules?.n || 10) ? '09:01부터 확인' : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
     }
     return ul;
   }
@@ -104,17 +104,17 @@
   function rules(b) {
     const r = b.rules || {}, li = (h, t) => { const n = el('li'); n.append(el('b', '', h), t); return n; };
     $('fx-rules').replaceChildren(li('08:50 전', '모닝 브리프가 간밤 미국장·공시·뉴스·수급을 보고 후보를 순위대로 골라요.'),
-      li('09:10', `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
-      li('09:10~09:30', '시가와 평균가 위에서 오르는 종목만 사요. 안 오르면 그 돈은 현금으로 남겨요.'),
+      li('09:01', `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
+      li('09:01~09:30', '시가와 평균가 위로 오르면 바로 사요. 장이 열리고 1분 뒤부터 봐요. 안 오르면 그 돈은 현금으로 남겨요.'),
       li('익절', r.tp1 && r.tp1 !== r.tp ? `1위는 +${p1(r.tp1)}%, 나머지는 +${p1(r.tp)}%에 팔아요.` : `산 가격보다 ${p1(r.tp)}% 오르면 팔아요.`), li('손절', `산 가격보다 ${p1(r.sl)}% 내리면 바로 팔아요.`), li('11:00', '남은 종목을 모두 팔아요.'));
   }
-  // 순위별 성적(지금과 같은 익절·손절로 산 것만)과 09:00에 바로 샀다면(가상)
+  // 순위별 성적(지금과 같은 매수 시각·익절·손절로 산 것만)과 09:00에 바로 샀다면(가상)
   function ranks(b) {
     const out = $('fx-ranks'), R = b.ranks || [], kids = [];
     if (R.length) {
       const tb = el('table', 'da-vs-table'), hd = el('tr'); for (const h of ['순위', '산 횟수', '이긴 비율', '평균']) hd.append(el('th', '', h)); tb.append(hd);
       for (const x of R) { const tr = el('tr'); tr.append(el('td', '', `${x.rank}위`), el('td', '', `${x.n}번`), el('td', '', `${Math.round(x.win / x.n * 100)}%`), el('td', tone(x.avg), pct(x.avg))); tb.append(tr); }
-      kids.push(tb, el('p', 'muted small', '지금과 같은 익절·손절로 산 것만 세요. 수수료·세금 전이에요. 순위마다 20번은 쌓여야 볼 만해요.'));
+      kids.push(tb, el('p', 'muted small', '지금과 같은 매수 시각·익절·손절로 산 것만 세요. 수수료·세금 전이에요. 순위마다 20번은 쌓여야 볼 만해요.'));
     } else kids.push(el('p', 'muted small', '지금 규칙으로 사고판 기록이 쌓이면 순위마다 성적을 보여 드려요.'));
     const E = [b, ...(b.days || []).slice().reverse()].map((d) => d.early).filter((e) => Number.isFinite(e?.avg));
     if (E.length) { const m = E.reduce((a, e) => a + e.avg, 0) / E.length, p = el('p', 'muted small', `09:00에 바로 사고 1위 +3%·나머지 +1.5%에 팔았다면(가상) ${E.length}일 평균 `); p.append(el('b', tone(m), pct(m))); kids.push(p); }
@@ -127,7 +127,7 @@
     link(v);
     const pl = plan(b), ts = Date.parse(pl?.generatedAt), at = Number.isFinite(ts) ? new Date(ts + 9 * 3600e3).toISOString().slice(11, 16) : '';
     const why = $('fx-why'), halt = x?.halted || x?.paused;
-    const text = pl && mins() < 550 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:10~09:30에 오르는 종목만 사요.` : b.note || x?.why;   // 09:10부터는 엔진 안내를 먼저
+    const text = pl && mins() < 541 && !halt ? `${at ? `${at}에 나온 ` : ''}모닝 브리프로 고른 후보예요. 09:01~09:30에 오르는 종목만 사요.` : b.note || x?.why;   // 09:01부터는 엔진 안내를 먼저
     why.hidden = !text; why.textContent = text || '';
     const on = x && !x.off, days = on ? [...(x.days || [])] : [];
     if (on && x.today && !days.some((d) => d.day === x.today.day)) days.push(x.today);
