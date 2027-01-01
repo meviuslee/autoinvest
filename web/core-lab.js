@@ -18,13 +18,14 @@
   function render(v) {
     if (!v.books?.length) { box.hidden = false; document.getElementById('cl-note').textContent = v.error ? `준비 중: ${v.error}` : '장 마감 뒤 처음 계산해요.'; document.getElementById('cl-rows').replaceChildren(); return; }
     box.hidden = false;
-    const b0 = v.books[0].back;
-    document.getElementById('cl-note').textContent = `${md(v.day)} 마감 기준이에요. 과거는 ${md(b0.since)}부터, 실시간은 ${md(v.start)}부터 계산했고 비용과 세금을 뺐어요.`;
+    document.getElementById('cl-note').textContent = `${md(v.day)} 마감 기준이에요. 과거는 상장일이 달라 시작한 날이 서로 달라요. 실시간은 모두 ${md(v.start)}부터예요. 비용과 판 것의 세금을 뺐어요.`;
     const body = document.getElementById('cl-rows');
     body.replaceChildren(...v.books.map((b) => {
       const tr = document.createElement('tr');
-      tr.append(cell(b.name), cell(pct(b.back.cagr), tone(b.back.cagr)), cell(pct(b.back.y1), tone(b.back.y1)), cell(pct(b.back.mdd), 'loss'),
-        cell(b.back.sharpe.toFixed(2)), cell(pct(b.fwd.ret), tone(b.fwd.ret)));
+      const name = cell(b.name), tag = document.createElement('small');
+      tag.className = `cl-tag${b.use ? ' on' : ''}`; tag.textContent = `${b.use ? '운용 중' : '지켜보는 중'} · ${md(b.back.since)}부터`; name.append(tag);
+      tr.append(name, cell(pct(b.fwd.ret), tone(b.fwd.ret)), cell(pct(b.back.cagr), tone(b.back.cagr)), cell(pct(b.back.y1), tone(b.back.y1)), cell(pct(b.back.mdd), 'loss'),
+        cell(b.back.sharpe.toFixed(2)));
       return tr;
     }));
   }

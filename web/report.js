@@ -77,7 +77,7 @@
     }
     if (L || (r.v === 2 && T)) {
       const two = el('div', 'rp-two'), tile = (c, k, w, x) => { const d = el('div', c); d.append(el('span', '', k), el('strong', tone(w ?? x), Number.isFinite(w) ? swon(w) : pct(x)), el('span', '', Number.isFinite(w) ? pct(x) : '')); return d; };
-      two.append(tile('long', '장타 · S&P500', L?.won, L?.ret), tile('day', '단타', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
+      two.append(tile('long', '장타', L?.won, L?.ret), tile('day', '단타', T?.won, T?.ret)); if (D) two.append(tile('own', '직접 매매·현금', D.won, D.ret));
       body.push(two);
       // 수수료·세금은 위 금액과 %에서 빼지 않고 따로 적는다(2026-12-29 전 리포트는 이미 뺀 값이라 줄이 없다)
       const costs = [['단타', T], ['직접 매매', D]].filter(([, x]) => x?.fee > 0);

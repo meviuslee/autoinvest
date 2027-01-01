@@ -516,15 +516,14 @@ const M = require('./market');
 const { parseFchart } = require('./market-gate');
 
 const BOOKS = [
-  { id: 'base', name: '이전 장타 반반 (S&P500 환헤지)', w: { '069500': 0.495, '143850': 0.495 } },
-  { id: 'now', name: '이전 장타 (국내20 · S&P500 환노출80)', w: { '069500': 0.198, '360750': 0.792 } },
-  { id: 'us100', name: '지금 장타 (S&P500 환노출100)', w: { '360750': 0.99 } },
-  { id: 'ndx', name: '나스닥100 (환노출)', w: { '069500': 0.495, '379810': 0.495 } },
-  { id: 'spx', name: 'S&P500 (환노출)', w: { '069500': 0.495, '360750': 0.495 } },
-  { id: 'top10', name: '미국테크 TOP10', w: { '069500': 0.495, '381170': 0.495 } },
+  { id: 'fund', use: true, name: 'S&P500 80 · 금 20', w: { '360750': 0.792, '411060': 0.198 } },
+  { id: 'us100', name: 'S&P500만 (예전 장타)', w: { '360750': 0.99 } },
+  { id: 'mom', name: 'S&P500 70 · 많이 오른 대형주 10 · 금 20', w: { '360750': 0.693, '0137V0': 0.099, '411060': 0.198 } },
+  { id: 'ndx100', name: '나스닥100만', w: { '379810': 0.99 } },
 ];
-const NAMES = { '069500': 'KODEX 200', '143850': 'TIGER 미국S&P500선물(H)', '379810': 'KODEX 미국나스닥100', '360750': 'TIGER 미국S&P500', '381170': 'TIGER 미국테크TOP10' };
-const TAXED = new Set(['143850', '379810', '360750', '381170']);
+const START = '20261230';   // 지금 명단을 정한 날(2027-01-02)의 직전 마감. 명단을 바꾸면 함께 바꾼다
+const NAMES = { '360750': 'TIGER 미국S&P500', '411060': 'ACE KRX금현물', '0137V0': 'KIWOOM 미국S&P500모멘텀', '379810': 'KODEX 미국나스닥100' };
+const TAXED = new Set(Object.keys(NAMES));
 const FEE = 0.00015 + 0.0005, TAX = 0.154, BAND = 0.02, COUNT = 1500;
 
 async function fchart(code, count) {
@@ -572,6 +571,7 @@ class CoreLab {
     Object.assign(this, { save, now, get });
     this.s = state && state.v === 1 ? state : { v: 1, start: null, day: null, checked: null, view: null };
     this.busy = false;
+    if (this.s.view?.books?.some((b) => b.use === undefined)) { this.s.view = null; this.s.checked = null; }   // 2027-01-02 전 명단은 버리고 새로 계산한다
   }
   async tick() {
     const t = this.now(), m = M.minuteKst(t), today = M.dayKst(t).replace(/-/g, ''), w = M.weekday(M.dayKst(t));
@@ -586,22 +586,24 @@ class CoreLab {
   async #run(today, m) {
     const codes = [...new Set(BOOKS.flatMap((b) => Object.keys(b.w)))], data = {};
     for (const c of codes) {
-      let rows = await this.get(c, COUNT);
+      let rows;
+      try { rows = await this.get(c, COUNT); } catch (e) { if (c === '360750') throw e; continue; }   // 후보 하나를 못 받아도 나머지는 계산한다
       if (rows.at(-1)?.d === today && m < 15 * 60 + 40) rows = rows.slice(0, -1);   // 덜 끝난 오늘 봉 제외
       data[c] = new Map(rows.map((r) => [r.d, r.c]));
     }
-    const days = [...data['069500'].keys()].filter((d) => codes.every((c) => data[c].has(d))).sort();
-    if (days.length < 250) throw new Error('후보 일봉이 부족합니다.');
-    const rows = days.map((d) => ({ d, px: Object.fromEntries(codes.map((c) => [c, data[c].get(d)])) }));
-    const last = days.at(-1);
-    this.s.start ||= last;   // 앞으로만 굴리는 장부의 시작일(처음 켠 날 마감)
-    const fwdRows = rows.filter((r) => r.d >= this.s.start);
+    const cal = [...data['360750'].keys()].sort(), last = cal.at(-1);
+    if (cal.length < 250) throw new Error('후보 일봉이 부족합니다.');
+    // 후보마다 상장일이 달라 자기 종목이 모두 있는 날만 쓴다
+    const rowsOf = (w) => { const k = Object.keys(w); return k.every((c) => data[c]) ? cal.filter((d) => k.every((c) => data[c].has(d))).map((d) => ({ d, px: Object.fromEntries(k.map((c) => [c, data[c].get(d)])) })) : []; };
+    this.s.start = START;
     this.s.day = last;
     this.s.view = {
       day: last, start: this.s.start, updatedAt: M.isoKst(this.now()),
-      books: BOOKS.map((b) => {
+      books: BOOKS.flatMap((b) => {
+        const rows = rowsOf(b.w), fwdRows = rows.filter((r) => r.d >= START);
+        if (rows.length < 2 || fwdRows[0]?.d !== START || rows.at(-1).d !== last) return [];   // 시작일이나 마지막 날이 다르면 같은 조건 비교가 아니다
         const back = simulate(rows, b.w), fwd = simulate(fwdRows, b.w);
-        return { id: b.id, name: b.name, codes: Object.keys(b.w).map((c) => ({ code: c, name: NAMES[c] })),
+        return { id: b.id, name: b.name, use: !!b.use, codes: Object.keys(b.w).map((c) => ({ code: c, name: NAMES[c] })),
           back: stats(back), fwd: { since: this.s.start, ret: fwd.at(-1)[1] - 1, mdd: stats(fwd)?.mdd ?? 0, curve: fwd.map(([d, x]) => [d, +x.toFixed(5)]) } };
       }),
     };
@@ -3107,6 +3109,7 @@ class KisEngine extends Engine {
     const net = (c) => orders.reduce((n, o) => o.code === c ? n + (o.side === 'buy' ? o.filled : -o.filled) : n, 0);
     const rebase = () => { s.base = { date: today, qty: Object.fromEntries(CODES.map((c) => [c, held(c) - net(c)])) }; s.mismatchAt = null; };
     if (s.base?.date !== today) rebase();
+    for (const c of CODES) s.base.qty[c] ??= held(c) - net(c);   // 그날 새로 넣은 종목: 처음 본 잔고를 기준으로 한 번만 적는다
     let matched = CODES.every((c) => held(c) === s.base.qty[c] + net(c));
     if (matched) s.mismatchAt = null;
     else if (!s.mismatchAt) s.mismatchAt = now;
@@ -3127,6 +3130,10 @@ class KisEngine extends Engine {
     s.peak = Math.max(s.peak, this.equity());
     s.peakNav = Math.max(s.peakNav ?? nav, nav);
     s.breaches = nav / s.peakNav - 1 <= -s.maxDrawdown ? s.breaches + 1 : 0;
+    // 고점에서 10% 내려오면 한 번 알린다. 5% 안으로 돌아오면 다시 알릴 수 있다
+    const dd = nav / s.peakNav - 1;
+    if (dd > -0.05) s.warned = false;
+    else if (dd <= -0.10 + 1e-9 && !s.warned) { s.warned = true; this.log('warn', `계좌가 가장 높았던 때보다 ${(-dd * 100).toFixed(1)}% 내려왔어요. ${(s.maxDrawdown * 100).toFixed(0)}%가 두 번 연속 확인되면 모두 팔고 멈춰요.`); }
     if (s.breaches >= 2 && s.status !== 'halted') {
       s.status = 'halted';
       s.statusReason = '손실 한도에 도달해 멈췄습니다. 보유 종목은 전량 매도합니다.';
@@ -4943,7 +4950,7 @@ function buildReport({ day, at, core, focus, names = () => null, brief, briefSco
   const stopped = trades.find((x) => x.stop)?.stop;
   if (stopped) say(`장타는 ${stopped}${stopped === '손실 한도' ? '에 닿아' : '로'} 모두 팔았어요.`);
   else if (trades.length) say(`장타는 비중을 맞추느라 ${trades.length}번 사고팔았어요.`);
-  if (long?.ret != null) say(Math.abs(long.ret) < 5e-5 ? '장타는 거의 그대로였어요.' : !trades.length && sp * long.ret > 0 ? `장타는 미국 S&P500 ETF가 ${long.ret > 0 ? '올라 벌었어요' : '내려 줄었어요'}(${pct(sp)}).` : `장타는 ${pct(long.ret)}였어요.`);
+  if (long?.ret != null) say(Math.abs(long.ret) < 5e-5 ? '장타는 거의 그대로였어요.' : !trades.length && sp * long.ret > 0 ? `장타는 ${pct(long.ret)}였어요. 같은 날 미국 S&P500 ETF는 ${pct(sp)}였어요.` : `장타는 ${pct(long.ret)}였어요.`);
   if (k200 != null && top5?.ret != null && top5.picks.some((p) => p.r != null)) say(`같은 날 국내 시장(KODEX 200)은 ${pct(k200)}, 단타는 ${pct(top5.ret)}였어요.`);
   const record = fb ? tally((fb.days || []).filter((d) => d.day < day), top5 ? top5.picks.filter((p) => p.r != null && p.state !== '보유').map((p) => p.r) : []) : null;
 
@@ -5171,12 +5178,14 @@ module.exports = { writeJson, readJson };
 __def("strategy", function (module, exports, require, __dirname) {
 'use strict';
 // 투자 규칙. 백테스트와 모의투자가 똑같은 함수를 사용한다.
-// 2026-12-28 사용자 결정: 국내는 단타(top5)만 — 주력은 미국 S&P500(환노출, 거래 많은 360750) 99%, 현금 1%.
+// 2026-12-28 사용자 결정: 국내는 단타(top5)만 — 주력은 미국 S&P500(환노출, 거래 많은 360750).
+// 2027-01-02 '마왕 펀드': S&P500 80 · 금 20(장타 몫의 99%, 현금 1%). 근거와 한계는 docs/STRATEGY-PIPELINE.md(fund-a)
 // 069500(KODEX 200)·143850(환헤지)은 비중 0으로 남겨 보유분을 팔고, 비교 기준 시세용으로 계속 받는다.
 const ASSETS = [
   { code: '069500', name: 'KODEX 200', base: 0, gainTax: false },
-  { code: '360750', name: 'TIGER 미국S&P500', base: 0.99, gainTax: true },
+  { code: '360750', name: 'TIGER 미국S&P500', base: 0.792, gainTax: true },
   { code: '143850', name: 'TIGER 미국S&P500선물(H)', base: 0, gainTax: true },
+  { code: '411060', name: 'ACE KRX금현물', base: 0.198, gainTax: true },
 ];
 const WEEK_TARGET = 0.01;   // 백테스트 통계의 '주 1% 넘은 주' 기준(고정). 사용자의 목표는 state.goal
 const GOAL_DEFAULT = { rate: 0.05, period: 'week' };   // 사용자의 목표(2026-12-23부터 5%). 표시 전용 — 매매 규칙은 바꾸지 않는다

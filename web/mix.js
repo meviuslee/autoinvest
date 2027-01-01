@@ -12,7 +12,7 @@
     if (!(equity > 0) || !top || !Number.isFinite(top.value)) { box.hidden = true; return; }
     const direct = own?.value || 0, share = { top5: top.share, direct: own?.share || 0 };
     const rows = [
-      ['core', 'holdings', '장타 · 미국 S&P500', '오래 보유', 1 - share.top5 - share.direct, equity - top.value - direct, long?.ret, long?.day, long?.won],
+      ['core', 'holdings', '장타 · S&P500과 금', '오래 보유', 1 - share.top5 - share.direct, equity - top.value - direct, long?.ret, long?.day, long?.won],
       ['top5', 'top5', '단타', '하루 안에', share.top5, top.value, todayRet(top), top.today?.day, dayWon(top.today)],
       ...(share.direct || direct >= 1 ? [['direct', 'direct', '직접 매매·현금', '내가 고른 종목', share.direct, direct, todayRet(own), own.today?.day, dayWon(own.today)]] : [])
     ];

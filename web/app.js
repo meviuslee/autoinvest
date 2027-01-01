@@ -342,6 +342,14 @@
     if (visible('history')) renderHistory();
     if (visible('settings')) renderSettings();
   }
+  // 마왕 펀드: 지금 들고 있는 장타 안에서 S&P500과 금이 얼마씩인지
+  function renderFund(s) {
+    const box = $('fund-bar'), own = (s.holdings || []).filter((h) => h.value > 0), sum = own.reduce((a, h) => a + h.value, 0);
+    box.hidden = !sum; if (!sum) return;
+    const say = own.sort((a, b) => b.value - a.value).map((h) => [h, h.code === '411060' ? '금' : h.code === '360750' ? 'S&P500' : h.name, Math.round(h.value / sum * 100)]);
+    box.replaceChildren(...say.map(([h, name, p]) => { const i = node('span', h.code === '411060' ? 'gold' : '', p >= 12 ? `${name} ${p}%` : ''); i.style.width = `${h.value / sum * 100}%`; return i; }));
+    box.setAttribute('aria-label', say.map(([, name, p]) => `${name} ${p}%`).join(', '));
+  }
   function renderHome() {
     const s = state;
     const labels = { running: '운용 중', paused: '일시정지', halted: '운용 정지' };
@@ -395,6 +403,7 @@
     message('status-reason', s.status !== 'halted' ? s.statusReason : '');
     text('last-check', stamp(s.lastCheckAt));
     text('rebalance', s.nextRebalance ? day(s.nextRebalance) : '미정');
+    renderFund(s);
     metric('drawdown', s.drawdown, percent(s.drawdown, true));
     text('limit-home', compactPercent(s.maxDrawdown));
     const used = finite(s.drawdown) && s.maxDrawdown > 0 ? Math.min(1, Math.abs(s.drawdown) / s.maxDrawdown) : 0;

@@ -24,7 +24,7 @@
     if (v.top5 != null) {
       const g2 = v.top5 - v.k200;
       out.push(block('2. 종목을 잘 골랐을까?', [['단타', v.top5, pct(v.top5), 'day'], ['KODEX 200', v.k200, pct(v.k200), 'base']], near(g2) ? '국내 시장과 거의 같아요' : `국내 시장보다 ${p(g2)} ${g2 > 0 ? '앞섰어요' : '뒤졌어요'}`, g2 > 0));
-      out.push(block('3. 그 돈을 장타에 넣었다면?', [['단타 손익', v.won, swon(v.won), 'day'], ['장타였다면', v.alt, swon(v.alt), 'long']], '', false));
+      out.push(block('3. 그 돈을 S&P500에 넣었다면?', [['단타 손익', v.won, swon(v.won), 'day'], ['S&P500이면', v.alt, swon(v.alt), 'long']], '', false));
     }
     box.replaceChildren(...out);
     $('bench-verdict').textContent = v.days < 60 ? `아직 ${v.days}거래일이에요. 60일쯤 쌓여야 믿을 만해요.` : `${v.days}거래일 동안의 기록이에요.`;
