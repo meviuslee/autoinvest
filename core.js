@@ -1535,7 +1535,7 @@ __def("focus", function (module, exports, require, __dirname) {
 //     ① 09:31에 그냥 샀다면(plain) ② 10:30까지 반등(VWAP 위·저점 3봉 상승·당일 저점+1%)에 샀다면(rb), 같은 청산으로 기록.
 //     12/16~24 대형주 60종목 시험에선 ②가 평균 −0.46%(1차 −0.15%)라 실제 주문에는 넣지 않았다. 브리프 종목으로 데이터를 더 모은다.
 //  5) 가상 기록(2026-12-29 사용자 처음 안): 브리프 1~10위를 09:00 시가에 바로 사서 1위 +3%·나머지 +1.5% 익절, −2% 손절이었다면(early). 11:05에 1분봉으로 한 번 계산한다. 한 봉에서 둘 다 닿으면 손절로 본다.
-//  6) 장 초반 정보 기록(2026-12-30 사용자 질문 '정보 수집이 부족한가'): 고른 종목마다 09:01·09:05·09:10·11:00의 체결강도·매수 비율·호가 잔량·거래량을 적는다(obs). 주문에는 쓰지 않는다. 20거래일 뒤 실제로 오른 종목과 비교한다.
+//  6) 장 초반 정보 기록(2026-12-30 사용자 질문 '정보 수집이 부족한가'): 고른 종목마다 09:01부터 11:00까지 정한 시각(OBS)의 체결강도·매수 비율·호가 잔량·거래량을 적는다(obs). 주문에는 쓰지 않는다. 20거래일 뒤 실제로 오른 종목과 비교한다.
 // 아래 시각은 기본값이다. 사용자가 시간을 바꾸면 사는 시간(from~to)과 정리(exit)가 그 값으로 바뀌고, 종목은 그대로 09:01에 정한다. 실적 방식(src mix·earn)은 브리프의 earn(직전 거래일 15:20 뒤~아침에 낸 실적 공시, 시가총액 순)을 쓴다.
 // 장이 늦게 열리는 날(market.js LATE, 예: 새해 첫 거래일 10:00)은 위 시각을 모두 그만큼 늦춘다(this.late). obs의 이름은 개장 기준(541 = 개장 1분 뒤) 그대로다.
 // 이 장부는 신호만 낸다. 실제 모의 주문은 Desk(server/desk.js)가 wants()/exitOf()를 따라 내고, 체결가를 filled()로 돌려준다.
@@ -1549,22 +1549,23 @@ const EARLY = { n: 10, shape: 'rank', cap: 0.3, tp1: 0.03, tp: 0.015, sl: -0.02 
 const FROM = 9 * 60 + 1, MOVERS_FROM = 9 * 60 + 10, EXIT = 11 * 60;   // 사는 시간·파는 시간은 규칙(this.when)
 const REFRESH_MS = 15e3;
 const ALT_MIN = 60;            // 가상 반등 매수는 사는 시간이 끝나고 이만큼까지
-const OBS = [FROM, 9 * 60 + 5, 9 * 60 + 10, EXIT];
+const OBS = [541, 545, 550, 555, 560, 570, 580, 600, 630, EXIT], OBS_DAYS = 40;   // 한국 과거 호가는 돈을 내야 살 수 있어 직접 모은다(2027-01-04부터 10번씩). 20일 비교 약속은 처음 네 시각(541·545·550·660) 그대로
 const MIN_CAP = 10000;         // 억원(= 1조). universe[3]·순위 API marketValue 단위
 const MIN_VALUE = 3000;        // 백만원(= 30억). 순위 API accumulatedTradingValue 단위
 const MOVE_LO = 0.01, MOVE_HI = 0.10;
 
-// 오늘 종목(순위대로 n개): 브리프 picks 먼저, 모자라면 장 초반 강세 순위로. movers = [{ code, name, r, value, cap }]
+// 오늘 종목(순위대로 n개): 브리프 picks 먼저, 모자라면 장 초반 강세 순위로. 브리프의 피할 종목(avoid, 2027-01-01 사용자 결정)은 어느 길로도 사지 않고 까닭을 남긴다(avoided). movers = [{ code, name, r, value, cap }]
 function choose(brief, movers, universe, n = 5, src = 'brief') {
   const cap = new Map((universe || []).map((x) => [x[0], x[3]]));
-  const out = [], from = {};
-  if (src !== 'brief') for (const { code: c } of [...(Array.isArray(brief?.earn) ? brief.earn : [])].sort((a, b) => (cap.get(b.code) || 0) - (cap.get(a.code) || 0))) if (cap.get(c) >= MIN_CAP && !out.includes(c) && out.length < n) { out.push(c); from[c] = '실적 발표'; }
-  if (src === 'earn') return { codes: out, from };   // 실적을 낸 종목만: 없으면 쉰다
-  for (const c of brief?.picks || []) if (cap.get(c) >= MIN_CAP && !out.includes(c) && out.length < n) { out.push(c); from[c] = '브리프'; }
+  const out = [], from = {}, avoided = {}, no = new Map((Array.isArray(brief?.avoid) ? brief.avoid : []).map((x) => [x?.code, x?.why]));
+  const take = (c, label) => { if (out.length >= n || out.includes(c)) return; if (no.has(c)) { avoided[c] = `피할 종목: ${no.get(c)}`; return; } out.push(c); from[c] = label; };
+  if (src !== 'brief') for (const { code: c } of [...(Array.isArray(brief?.earn) ? brief.earn : [])].sort((a, b) => (cap.get(b.code) || 0) - (cap.get(a.code) || 0))) if (cap.get(c) >= MIN_CAP) take(c, '실적 발표');
+  if (src === 'earn') return { codes: out, from, avoided };   // 실적을 낸 종목만: 없으면 쉰다
+  for (const c of brief?.picks || []) if (cap.get(c) >= MIN_CAP) take(c, '브리프');
   const rest = (movers || []).filter((x) => cap.has(x.code) && x.cap >= MIN_CAP && x.value >= MIN_VALUE && x.r >= MOVE_LO && x.r <= MOVE_HI)
     .sort((a, b) => b.r - a.r);
-  for (const x of rest) { if (out.length >= n || out.includes(x.code)) continue; out.push(x.code); from[x.code] = `장 초반 +${(x.r * 100).toFixed(1)}%`; }
-  return { codes: out, from };
+  for (const x of rest) take(x.code, `장 초반 +${(x.r * 100).toFixed(1)}%`);
+  return { codes: out, from, avoided };
 }
 // 반등: VWAP 위 + 최근 3봉 저점 상승 + 당일 저점보다 1% 위(가상 기록용)
 function rebound(bars) {
@@ -1612,7 +1613,7 @@ class FocusBook {
   // 이 몫의 종목: 오늘 고른 것 + 한 번이라도 산 것(전날 못 판 것도 언제든 팔 수 있게)
   get codes() { return [...new Set([...(this.s.codes || []), ...(this.s.owned || [])])]; }
   names() {
-    const want = new Set([...this.codes, ...(this.s.days || []).slice(-10).flatMap((d) => d.codes || [])]);
+    const want = new Set([...this.codes, ...Object.keys(this.s.skip || {}), ...(this.s.days || []).slice(-10).flatMap((d) => d.codes || [])]);
     return { ...(this.s.names || {}), ...Object.fromEntries((this.universe() || []).filter((x) => want.has(x[0])).map((x) => [x[0], x[1]])) };
   }
 
@@ -1668,7 +1669,7 @@ class FocusBook {
   async tick() {
     const now = this.now(), day = M.dayKst(now), m = M.minuteKst(now), w = M.weekday(day), s = this.s, L = this.late;
     if (s.day !== day) {
-      if (s.day && s.sector) s.days = [...s.days, { day: s.day, sector: s.sector, from: s.from, codes: s.codes, alt: s.alt, ...(s.rules && { rules: s.rules, w: s.plan?.w, skip: s.skip, early: s.early }), ...(s.obs && { obs: s.obs }), trades: Object.entries(s.pos).map(([code, p]) => ({ code, ...p })) }].slice(-120);
+      if (s.day && s.sector) s.days = [...s.days, { day: s.day, sector: s.sector, from: s.from, codes: s.codes, alt: s.alt, ...(s.rules && { rules: s.rules, w: s.plan?.w, skip: s.skip, early: s.early }), ...(s.obs && { obs: s.obs }), trades: Object.entries(s.pos).map(([code, p]) => ({ code, ...p })) }].slice(-120).map((d, i, a) => (d.obs && i < a.length - OBS_DAYS ? { ...d, obs: undefined } : d));
       Object.assign(s, { day, sector: null, codes: [], from: {}, pos: {}, alt: {}, note: L ? `오늘은 장이 ${hhmm(540 + L)}에 열려요. ${hhmm(FROM + L)}에 살 종목을 정해요.` : null, rules: null, plan: null, skip: {}, early: null, lead: [], obs: null });
       this.save(s);
     }
@@ -1700,7 +1701,7 @@ class FocusBook {
       let movers = [], c = choose(today, [], this.universe(), r.n + SPARE, r.src);
       if (!c.codes.length && m >= MOVERS_FROM + L && r.src !== 'earn') {
         try { movers = await this.movers(); } catch (e) { this.error = `상승률 순위: ${e.message}`; }
-        c = choose(null, movers, this.universe(), r.n + SPARE);
+        c = choose(today && { avoid: today.avoid }, movers, this.universe(), r.n + SPARE);
       }
       if (c.codes.length) {
         const px = {}; let end;   // 값을 못 받은 종목은 비중대로만 떼어 둔다
@@ -1708,8 +1709,8 @@ class FocusBook {
         if (M.minuteKst(this.now()) > TO || s.sector) return;
         const a = allot(this.money(), c.codes.map((code) => ({ code, px: px[code] })), r), nb = a.codes.filter((k) => c.from[k] === '브리프').length, ne = a.codes.filter((k) => c.from[k] === '실적 발표').length;
         s.names = Object.fromEntries(movers.filter((x) => c.codes.includes(x.code)).map((x) => [x.code, x.name]));
-        Object.assign(s, { sector: [ne && `실적 발표 ${ne}`, nb && `브리프 ${nb}`, a.codes.length - nb - ne && `장 초반 강세 ${a.codes.length - nb - ne}`].filter(Boolean).join(' · ') || '살 수 있는 종목 없음', codes: a.codes, from: c.from, note: a.codes.length ? null : '단타 돈으로 1주를 살 수 있는 종목이 없어요. 비율이나 한 종목 한도를 올려 주세요.', rules: r, plan: { w: a.w, cap: r.cap }, skip: a.skip, lead: choose(today, [], this.universe(), EARLY.n).codes });
-      } else s.note = r.src === 'earn' ? (Array.isArray(today?.earn) ? `어제 장 마감 뒤 실적을 낸 큰 회사가 없어 오늘은 단타를 쉬어요.` : `실적 발표 자료를 아직 못 받았어요(${hhmm(TO)}까지 다시 봐요).`) : m < MOVERS_FROM + L ? `모닝 브리프가 없어 ${hhmm(MOVERS_FROM + L)}에 장 초반 강세 종목으로 골라요.` : `고를 종목을 아직 못 찾았어요(${hhmm(TO)}까지 다시 시도해요).`;
+        Object.assign(s, { sector: [ne && `실적 발표 ${ne}`, nb && `브리프 ${nb}`, a.codes.length - nb - ne && `장 초반 강세 ${a.codes.length - nb - ne}`].filter(Boolean).join(' · ') || '살 수 있는 종목 없음', codes: a.codes, from: c.from, note: a.codes.length ? null : '단타 돈으로 1주를 살 수 있는 종목이 없어요. 비율이나 한 종목 한도를 올려 주세요.', rules: r, plan: { w: a.w, cap: r.cap }, skip: { ...c.avoided, ...a.skip }, lead: choose(today && { picks: today.picks }, [], this.universe(), EARLY.n).codes });
+      } else s.note = r.src === 'earn' ? (Array.isArray(today?.earn) ? Object.keys(c.avoided).length ? '실적을 낸 회사가 모두 피할 종목이라 오늘은 단타를 쉬어요.' : '어제 장 마감 뒤 실적을 낸 큰 회사가 없어 오늘은 단타를 쉬어요.' : `실적 발표 자료를 아직 못 받았어요(${hhmm(TO)}까지 다시 봐요).`) : m < MOVERS_FROM + L ? `모닝 브리프가 없어 ${hhmm(MOVERS_FROM + L)}에 장 초반 강세 종목으로 골라요.` : `고를 종목을 아직 못 찾았어요(${hhmm(TO)}까지 다시 시도해요).`;
     }
     if (!s.sector) { if (m > TO && !/쉬어요/.test(s.note || '')) s.note = `${hhmm(TO)}까지 조건에 맞는 종목이 없어 오늘은 못 샀어요.`; this.save(s); return; }
     this.#observe(s, m);

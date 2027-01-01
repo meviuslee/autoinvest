@@ -73,10 +73,10 @@
     return !Array.isArray(m.earn) ? ' 실적 발표 자료는 아직 못 받았어요.' : m.earn.length ? ` 밤사이 실적을 낸 회사: ${m.earn.map((x) => x.name).join(', ')}.` : ' 밤사이 실적을 낸 큰 회사는 없어요.';
   }
   function planList(m) {
-    const ul = el('ul', 'fx-list');
+    const ul = el('ul', 'fx-list'), no = new Set((Array.isArray(m.avoid) ? m.avoid : []).map((x) => x?.code));
     for (const [i, c] of m.picks.entries()) {
       const li = el('li', 'tappable'), name = m.pickNames?.[c] || c; li.dataset.code = c; li.dataset.name = name; li.tabIndex = 0; li.setAttribute('role', 'button');
-      li.append(named(i + 1, name), el('span', 'fx-state muted', i < (UI.focus?.book?.rules?.n || 10) ? `${FR()}부터 확인` : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
+      li.append(named(i + 1, name), el('span', 'fx-state muted', no.has(c) ? '피할 종목이라 안 사요' : i < (UI.focus?.book?.rules?.n || 10) ? `${FR()}부터 확인` : '예비'), el('span', 'fx-reason', m.pickWhy?.[c] || '')); ul.append(li);
     }
     return ul;
   }
@@ -114,9 +114,16 @@
   function rules(b) {
     const r = b.rules || {}, li = (h, t) => { const n = el('li'); n.append(el('b', '', h), t); return n; };
     $('fx-rules').replaceChildren(li('08:50 전', r.src === 'earn' ? '어제 장 마감 뒤부터 아침까지 실적을 낸 시가총액 1조 이상 회사를 모아요.' : `모닝 브리프가 간밤 미국장·공시·뉴스·수급을 보고 후보를 순위대로 골라요.${r.src === 'mix' ? ' 실적을 낸 회사가 있으면 앞순위에 둬요.' : ''}`),
+      li('빼는 종목', '최근 실적을 내고 크게 내린 종목과 외국인이 가장 많이 판 종목은 사지 않아요.'),
       li(UI.hm(openM() + 1), `위에서부터 ${r.n || 5}종목까지 정하고 1위부터 돈을 나눠 둬요.${r.cap ? ` 한 종목은 단타 돈의 ${Math.round(r.cap * 100)}%까지예요. 돈이 모자라면 낮은 순위는 사지 않아요.` : ''}`),
       li(`${FR()}~${TO()}`, '시가와 평균가 위로 오르면 바로 사요. 안 오르면 그 돈은 현금으로 남겨요.'),
       li('익절', r.tp1 && r.tp1 !== r.tp ? `1위는 +${p1(r.tp1)}%, 나머지는 +${p1(r.tp)}%에 팔아요.` : `산 가격보다 ${p1(r.tp)}% 오르면 팔아요.`), li('손절', `산 가격보다 ${p1(r.sl)}% 내리면 바로 팔아요.`), li(EX(), '남은 종목을 모두 팔아요.'));
+  }
+  // 오늘 브리프의 피할 종목(계산은 autoinvest-news의 scripts/avoid.js)
+  function avoid() {
+    const m = window.Brief, L = m?.day === today() && Array.isArray(m.avoid) ? m.avoid.filter((x) => x?.code && x.why) : [], box = $('fx-avoid'); box.hidden = !L.length; if (!L.length) return;
+    box.firstElementChild.textContent = `오늘 피할 종목 ${L.length}개`;
+    $('fx-avoid-list').replaceChildren(...L.map((x) => { const n = el('li', 'tappable'); n.dataset.code = x.code; n.dataset.name = x.name || x.code; n.tabIndex = 0; n.setAttribute('role', 'button'); n.append(el('b', '', x.name || x.code), x.why); return n; }));
   }
   // 순위별 성적(지금과 같은 매수 시각·익절·손절로 산 것만)과 09:00에 바로 샀다면(가상)
   function ranks(b) {
@@ -162,7 +169,7 @@
     body.replaceChildren(...(pl ? [planList(pl), ...(more.length ? [list] : [])] : list.children.length ? [list, el('p', 'muted small', '오른쪽 숫자는 실제로 산 가격 대비 손익이에요(수수료·세금 전). 위의 오늘·누적도 빼기 전이고, 수수료·세금은 따로 적어요. ‘어제보다’는 증권사 앱의 등락률과 같아요. 증권사 앱이 ‘통합’ 시세면 넥스트레이드 가격까지 섞여 한두 호가 다를 수 있어요. 여기서는 KRX 가격을 써요.')] : [waiting()]));
     const skip = Object.entries(pl ? {} : b.skip || {});
     if (skip.length) body.append(el('p', 'muted small', `빼 둔 종목: ${skip.map(([c, t]) => `${b.names?.[c] || c}(${t})`).join(', ')}`));
-    rules(b); ranks(b);
+    rules(b); ranks(b); avoid();
     if (focused) body.querySelector(`[data-code="${focused}"]`)?.focus({ preventScroll: true });
     slip(on ? x : null);
     control(x);
