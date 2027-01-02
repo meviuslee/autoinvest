@@ -1,6 +1,6 @@
 {
- "version": 527361,
- "built": "2027-01-02T05:21:39.986Z",
+ "version": 527362,
+ "built": "2027-01-02T05:22:25.279Z",
  "files": {
   "core.js": "a4e2511738815130a9f60ab04f7e6a1e2ea138504f72674edf1384d60c1fde53",
   "web/alerts.js": "a91ec76f1e8832d6dbbabfc6a12546b66e7afd4bf91f94ed59bf3db1f9fe65e8",
@@ -21,7 +21,7 @@
   "web/help.js": "bf48c97c2f9d2b9c622968b41b44940b868fca9d47b7c34ec84067b78f64f4a4",
   "web/icon-180.png": "3eca3f471ca31a835cd1191d757bc62fa5ea3499d19d330448eda58011b39d4e",
   "web/icon.svg": "1aca5eade9ce019b2d0a6b4d7c7f78a1b90e338a024a21c5c8e77e864ab95763",
-  "web/index.html": "c10147c2d829ebf1bd690ffc0ac112059f185283fac681a977408e73e4c1e319",
+  "web/index.html": "271fcac56d288ca0c256d176f0beaf741f6c81c44940a8df098522d0c252cce4",
   "web/jua.ttf": "cfd836884ab8b26f5e743be61981fda41b68a55160377ffe400025e054e25145",
   "web/lab.css": "424e99e1bd5496b10c8d55140518120c6afba7179863db0dcde32eb7d5b47c8b",
   "web/lab.js": "90d7d43dbdf322f4867060485a04af29f20053260c96ddb43d602d13b434f753",
@@ -35,7 +35,7 @@
   "web/sectors.js": "0b67eb741d103604c010e7ef4f710d6529316b8f10cf4a6b9d06cfcd33da73f2",
   "web/stage-dark.svg": "836764afbef17d054e44cc70f5402674f42a4554ab314adb9893c049e0c44109",
   "web/stage.svg": "962acaedf889c37745576aa7b3dc7782fe9a86d980ce03792fd454152db3936a",
-  "web/style.css": "50aa4f7bf9acdcdfd85b54d835424268b9fd6721cf6092911a3b3ae22cff840e",
+  "web/style.css": "df60a0eeda60f533de59d24792859699b09bb8b728e4162e684aa39284097db3",
   "web/theme.js": "94b3fcb172493d64a7020fa8c4c987e8cfae80e88e0a7cab84ebfadd7bfd7ca6",
   "web/trade.js": "b597f475acee9d81e814a71da07ee90a0e3f9f9331db8dd71d45339c7a034e58",
   "web/ui.js": "c6b76c7f91e13cdff220b2d1480c3b25177a3bbff765a937c1de35ab6127351a",

@@ -1910,5 +1910,5 @@ footer { margin: 12px 0 8px; }
 .fund-bar .gold { background: #8b550c; }
 .cl-tag { display: block; color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .cl-tag.on { color: var(--accent); font-weight: 700; }
-.cl-out { margin-top: 12px; } .cl-out summary { cursor: pointer; padding: 8px 0; font-weight: 700; font-size: .9rem; }
+#nt-sum { margin-top: 12px; } .cl-out { margin-top: 12px; } .cl-out summary { cursor: pointer; padding: 8px 0; font-weight: 700; font-size: .9rem; }
 .cl-out ul { margin: 0; padding-left: 18px; font-size: .85rem; } .cl-out li { margin: 6px 0; } .cl-out li b { display: block; }
