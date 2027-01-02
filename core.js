@@ -4826,8 +4826,8 @@ class NightBook {
     const best = [];
     for (const p of score(list, M.weekday(day), this.model).filter((x) => x.f[0] < 0.28).sort((a, b) => b.score - a.score)) {
       if (this.off || late() || best.length === PICKS) break;
-      p.buy = (await this.quote(p.code))?.c;   // 훑는 데 몇 분 걸렸으니, 고른 뒤의 가격으로 산다
-      if (!(p.buy > 0)) break;
+      for (let i = 0; i < 2 && !(p.buy > 0); i++) p.buy = (await this.quote(p.code).catch(() => null))?.c;   // 훑는 데 몇 분 걸렸으니, 고른 뒤의 가격으로 산다
+      p.buy ||= p.c;   // 두 번 못 받으면 훑을 때 가격으로(한 종목 때문에 5분을 버리지 않게)
       if (p.buy / p.ref - 1 < 0.28) best.push(p);   // 상한가 근처는 살 수 없다
     }
     if (this.off) return;
