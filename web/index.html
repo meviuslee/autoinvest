@@ -34,6 +34,7 @@
   <script src="/rules.js" defer></script>
   <script src="/mix.js" defer></script>
   <script src="/core-lab.js" defer></script>
+  <script src="/night.js" defer></script>
   <script src="/sectors.js" defer></script>
   <script src="/brief.js" defer></script>
   <script src="/goal.js" defer></script>
@@ -315,6 +316,25 @@
         </details>
         <div class="section-head sub-head"><h3>지난 10일</h3><span class="muted sub-note">평균은 신호 기준 · 손익은 실제</span></div>
         <div id="fx-past"></div>
+      </article>
+      <article class="card" id="nt-card" hidden>
+        <div class="section-head"><h2 data-q="night">밤 단타</h2><span id="nt-tag" class="tag"></span></div>
+        <p class="muted small">오후 3시에 10종목을 사서 다음 날 아침 시가에 파는 방법이에요. 한투 가격으로 채점하고, 주문은 내지 않아요.</p>
+        <div class="fx-stats" id="nt-sum"></div>
+        <p class="fx-fee" id="nt-fee"></p>
+        <p id="nt-note" class="muted small" role="status"></p>
+        <div class="cl-wrap" id="nt-table" hidden><table class="cl-table"><thead><tr><th>종목</th><th>산 값</th><th>판 값</th><th>수익</th></tr></thead><tbody id="nt-rows"></tbody></table></div>
+        <details class="cl-out" id="nt-past" hidden><summary>지난 기록</summary>
+          <div class="cl-wrap"><table class="cl-table"><thead><tr><th>고른 날</th><th>수익</th><th>후보 평균</th><th>차이</th></tr></thead><tbody id="nt-days"></tbody></table></div>
+        </details>
+        <details class="cl-out"><summary>과거 시험 결과</summary>
+          <ul>
+            <li><b>2024~2026년 하룻밤 평균 +0.65%</b> 수수료와 세금을 빼면 +0.42%였어요. 세 해 모두 플러스예요.</li>
+            <li><b>가장 나빴던 때는 −30%</b> 2026년 8월부터 11월 초까지 크게 잃었어요.</li>
+            <li><b>최근에는 약해졌어요</b> 2026년 4분기는 비용을 빼면 하룻밤 −0.17%였어요.</li>
+            <li><b>시가에 못 팔면 소용없어요</b> 10시까지 들고 있으면 이익이 사라졌어요.</li>
+          </ul>
+        </details>
       </article>
       </div>
 
